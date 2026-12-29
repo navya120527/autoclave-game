@@ -213,7 +213,15 @@
       this._drawMarginColumn(ctx, folio, gameState);
 
       // 5. Puzzle plate & playable ink/gold tiles
-      this._drawBoardFrame(ctx, folio, solveGlow);
+      const autoclave = state.autoclave || {
+        statusCode: "standby",
+        statusLabel: "STANDBY",
+        pressure: 0,
+        litSeals: 0,
+        totalSeals: 1,
+        valveAngle: 0,
+      };
+      this._drawBoardFrame(ctx, folio, solveGlow, autoclave, animTime);
       this._drawTiles(ctx, folio, animTime, solveGlow);
 
       // 6. Historical laboratory props resting around the manuscript edges
@@ -800,20 +808,105 @@
       ctx.restore();
     }
 
-    _drawBoardFrame(ctx, folio, solveGlow) {
+    _drawBoardFrame(ctx, folio, solveGlow, autoclave, animTime) {
       const m = this.getBoardMetrics(folio);
+      const px = m.panelX;
+      const py = m.panelY;
+      const pw = m.panelW;
+      const ph = m.panelH;
 
       ctx.save();
-      ctx.fillStyle = "rgba(108, 76, 44, 0.085)";
-      this._roundRect(ctx, m.panelX, m.panelY, m.panelW, m.panelH, 6);
+
+      // Copper steam feed pipes connecting into left/right flanks of the autoclave chamber
+      this._drawCopperPipe(ctx, px - 24, py + 118, 28, 16);
+      this._drawCopperPipe(ctx, px - 24, py + ph - 134, 28, 16);
+      this._drawCopperPipe(ctx, px + pw - 4, py + ph * 0.5 - 8, 26, 16);
+
+      // Outer riveted brass autoclave housing
+      const shellGrad = ctx.createLinearGradient(px, py, px + pw, py + ph);
+      shellGrad.addColorStop(0, "rgba(118, 86, 46, 0.28)");
+      shellGrad.addColorStop(0.5, "rgba(92, 66, 38, 0.16)");
+      shellGrad.addColorStop(1, "rgba(74, 52, 28, 0.30)");
+      ctx.fillStyle = shellGrad;
+      this._roundRect(ctx, px, py, pw, ph, 10);
       ctx.fill();
 
-      // Delicate double corner ticks around the plate frame
-      ctx.strokeStyle = "rgba(179, 129, 50, 0.35)";
-      ctx.lineWidth = 1;
-      this._roundRect(ctx, m.panelX + 6, m.panelY + 6, m.panelW - 12, m.panelH - 12, 4);
+      ctx.strokeStyle = "#8a6230";
+      ctx.lineWidth = 3.5;
+      this._roundRect(ctx, px + 1, py + 1, pw - 2, ph - 2, 10);
       ctx.stroke();
 
+      ctx.strokeStyle = "rgba(232, 194, 114, 0.48)";
+      ctx.lineWidth = 1.2;
+      this._roundRect(ctx, px + 7, py + 7, pw - 14, ph - 14, 7);
+      ctx.stroke();
+
+      // Corner brass rivets along the autoclave hatch rim
+      const rivetOffsets = [
+        [px + 14, py + 14],
+        [px + pw - 14, py + 14],
+        [px + 14, py + ph - 14],
+        [px + pw - 14, py + ph - 14],
+        [px + pw * 0.5 - 88, py + 14],
+        [px + pw * 0.5 + 88, py + 14],
+      ];
+      rivetOffsets.forEach(([rx, ry]) => {
+        ctx.fillStyle = "#c9963f";
+        ctx.beginPath();
+        ctx.arc(rx, ry, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#4d3316";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // Top-center parchment wax-seal hatch clasp
+      const claspX = px + pw * 0.5;
+      const claspY = py + 4;
+      ctx.fillStyle = "#b38132";
+      this._roundRect(ctx, claspX - 42, claspY - 11, 84, 20, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#4d3316";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = autoclave.statusCode === "sterilized" ? "#3b7a4b" : CONFIG.PALETTE.rubricRed;
+      ctx.beginPath();
+      ctx.arc(claspX, claspY - 1, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f4d88c";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = "#fff5dc";
+      ctx.font = `700 10px ${CONFIG.FONTS.serif}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(autoclave.statusCode === "sterilized" ? "✓" : "✦", claspX, claspY);
+
+      // Left-flank rotary brass steam valves
+      this._drawSteamValve(ctx, px - 6, py + 126, 20, autoclave.valveAngle);
+      this._drawSteamValve(ctx, px - 6, py + ph - 126, 17, -autoclave.valveAngle * 0.8);
+
+      // Right-flank sealed sterilization trays (reflecting each seal in the folio)
+      this._drawSterilizationTrays(ctx, px + pw - 78, py + 216, autoclave);
+
+      // Live analog brass pressure gauge mounted at upper-right of the chamber
+      this._drawLivePressureGauge(ctx, px + pw - 46, py + 76, 28, autoclave.pressure, animTime);
+
+      // Exhaust vent steam wisps when pressure builds
+      if (autoclave.pressure > 0.05) {
+        const intensity = Math.min(1, autoclave.pressure);
+        for (let i = 0; i < 4; i += 1) {
+          const t = (animTime * (0.35 + intensity * 0.45) + i * 0.25) % 1;
+          const vx = claspX + Math.sin(t * 6 + i) * 7;
+          const vy = py - 14 - t * 28;
+          ctx.fillStyle = `rgba(244, 232, 206, ${(Math.sin(t * Math.PI) * 0.22 * intensity).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(vx, vy, 5 + t * 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Inner puzzle grid frame with golden glow when sterilized
       if (solveGlow > 0.01) {
         ctx.shadowColor = "rgba(224, 184, 97, 0.75)";
         ctx.shadowBlur = 26 * solveGlow;
@@ -826,6 +919,207 @@
       ctx.lineWidth = 2.2;
       this._roundRect(ctx, m.gridX - 10, m.gridY - 10, m.gridW + 20, m.gridH + 20, 6);
       ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Bottom-center engraved brass operating status nameplate
+      const plateW = 310;
+      const plateH = 26;
+      const plateX = Math.round(px + (pw - plateW) * 0.5);
+      const plateY = py + ph - 16;
+      const plateGrad = ctx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
+      plateGrad.addColorStop(0, "#4a331d");
+      plateGrad.addColorStop(1, "#2a1b0e");
+      ctx.fillStyle = plateGrad;
+      this._roundRect(ctx, plateX, plateY, plateW, plateH, 5);
+      ctx.fill();
+      ctx.strokeStyle = autoclave.statusCode === "sterilized" ? "#8ce0a3" : "#d9a955";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Status indicator lamp
+      const lampColor =
+        autoclave.statusCode === "sterilized"
+          ? "#72e092"
+          : autoclave.statusCode === "active" || autoclave.statusCode === "pressurizing"
+            ? "#f5c25b"
+            : "#9c7d5c";
+      ctx.fillStyle = lampColor;
+      ctx.beginPath();
+      ctx.arc(plateX + 16, plateY + plateH * 0.5, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      const psi = Math.round(autoclave.pressure * 15);
+      ctx.fillStyle = "#fae7bf";
+      ctx.font = `700 11px ${CONFIG.FONTS.display}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        `AUTOCLAVE: ${autoclave.statusLabel} · ${psi} PSI`,
+        plateX + plateW * 0.5 + 6,
+        plateY + plateH * 0.5 + 0.5
+      );
+
+      ctx.restore();
+    }
+
+    _drawCopperPipe(ctx, x, y, w, h) {
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, "#d79f62");
+      grad.addColorStop(0.5, "#8f5b2f");
+      grad.addColorStop(1, "#4e2e16");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#3a2210";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x, y, w, h);
+    }
+
+    _drawSteamValve(ctx, cx, cy, r, angle) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = 8;
+
+      // Crossbar spokes
+      ctx.strokeStyle = "#8a2b20";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-r + 3, 0);
+      ctx.lineTo(r - 3, 0);
+      ctx.moveTo(0, -r + 3);
+      ctx.lineTo(0, r - 3);
+      ctx.stroke();
+
+      // Outer red-enamel handwheel rim
+      ctx.strokeStyle = "#a63626";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#f0c975";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Center brass hub nut
+      ctx.fillStyle = "#d9a955";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#4d3316";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawSterilizationTrays(ctx, x, startY, autoclave) {
+      const count = Math.max(1, Math.min(3, autoclave.totalSeals));
+      const trayW = 66;
+      const trayH = 44;
+      const gap = 12;
+
+      ctx.save();
+      ctx.font = `700 9px ${CONFIG.FONTS.display}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(88, 58, 34, 0.85)";
+      ctx.fillText("TRAYS", x + trayW * 0.5, startY - 10);
+
+      for (let i = 0; i < count; i += 1) {
+        const ty = startY + i * (trayH + gap);
+        const lit = i < autoclave.litSeals;
+
+        // Tray housing
+        ctx.fillStyle = lit ? "#d9ead8" : "#e9d7b5";
+        this._roundRect(ctx, x, ty, trayW, trayH, 4);
+        ctx.fill();
+        ctx.strokeStyle = lit ? "#3b7a4b" : "#9c7442";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Sealed tray slats
+        ctx.strokeStyle = lit ? "rgba(59, 122, 75, 0.45)" : "rgba(108, 82, 58, 0.28)";
+        ctx.lineWidth = 1;
+        for (let s = 10; s <= 24; s += 7) {
+          ctx.beginPath();
+          ctx.moveTo(x + 8, ty + s);
+          ctx.lineTo(x + trayW - 8, ty + s);
+          ctx.stroke();
+        }
+
+        // Tiny wax/status seal label
+        ctx.fillStyle = lit ? "#275e36" : "#742116";
+        ctx.font = `700 8px ${CONFIG.FONTS.display}`;
+        ctx.fillText(lit ? "STERILE" : "SEALED", x + trayW * 0.5, ty + trayH - 8);
+      }
+      ctx.restore();
+    }
+
+    _drawLivePressureGauge(ctx, cx, cy, r, pressure, animTime) {
+      const clamped = Math.max(0, Math.min(1, pressure));
+      const wobble = clamped > 0.05 && !this.reducedMotion ? Math.sin(animTime * 9) * 0.025 : 0;
+      const needleAngle = -Math.PI * 0.8 + (clamped + wobble) * Math.PI * 1.6;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Brass bezel
+      ctx.fillStyle = "#b38132";
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#4d3316";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Parchment dial face
+      ctx.fillStyle = "#fbf2dc";
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Colored safe/peak arc
+      ctx.strokeStyle = clamped >= 0.99 ? "#3b7a4b" : CONFIG.PALETTE.rubricRed;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 6, -Math.PI * 0.8, needleAngle);
+      ctx.stroke();
+
+      // Dial tick marks
+      ctx.strokeStyle = "#3d2a1b";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i <= 6; i += 1) {
+        const a = -Math.PI * 0.8 + (i / 6) * Math.PI * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (r - 10), Math.sin(a) * (r - 10));
+        ctx.lineTo(Math.cos(a) * (r - 3), Math.sin(a) * (r - 3));
+        ctx.stroke();
+      }
+
+      // Needle
+      ctx.strokeStyle = "#7a1f15";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(needleAngle) * (r - 7), Math.sin(needleAngle) * (r - 7));
+      ctx.stroke();
+
+      // Hub pin
+      ctx.fillStyle = "#2d2118";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#5b4129";
+      ctx.font = `700 8px ${CONFIG.FONTS.display}`;
+      ctx.textAlign = "center";
+      ctx.fillText("PSI", 0, r - 9);
       ctx.restore();
     }
 

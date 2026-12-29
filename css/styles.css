@@ -176,6 +176,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-pill--status .stat-value {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.stat-pill--status[data-status="sterilized"] {
+  border-color: rgba(116, 198, 140, 0.55);
+  background: rgba(24, 54, 36, 0.68);
+}
+
+.stat-pill--status[data-status="sterilized"] .stat-value {
+  color: #a8f0bc;
+}
+
+.stat-pill--status[data-status="pressurizing"] .stat-value,
+.stat-pill--status[data-status="active"] .stat-value {
+  color: #f6c970;
+}
+
 .hud-actions {
   display: flex;
   align-items: center;
@@ -765,7 +786,28 @@ body {
     min-width: 0;
   }
 
-  .hud-actions {
+  .stat-pill--status .stat-value {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.stat-pill--status[data-status="sterilized"] {
+  border-color: rgba(116, 198, 140, 0.55);
+  background: rgba(24, 54, 36, 0.68);
+}
+
+.stat-pill--status[data-status="sterilized"] .stat-value {
+  color: #a8f0bc;
+}
+
+.stat-pill--status[data-status="pressurizing"] .stat-value,
+.stat-pill--status[data-status="active"] .stat-value {
+  color: #f6c970;
+}
+
+.hud-actions {
     gap: 5px;
   }
 

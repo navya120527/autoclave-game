@@ -107,6 +107,8 @@
       this.folioTime = 0;
       this.elapsed = 0;
       this.solveGlow = 0;
+      this.autoclavePressure = 0;
+      this.valveAngle = 0;
 
       this.rafId = null;
       this.lastTimestamp = 0;
@@ -253,15 +255,55 @@
       // Smooth golden glow when folio is solved
       const glowTarget = this.status.solved ? 1 : 0;
       this.solveGlow += (glowTarget - this.solveGlow) * (1 - Math.exp(-4 * dt));
+
+      // Smooth autoclave pressure & steam valve rotation
+      const targetPressure = this._computeTargetPressure();
+      this.autoclavePressure += (targetPressure - this.autoclavePressure) * (1 - Math.exp(-5 * dt));
+      if (this.gameState === STATE.PLAYING && this.autoclavePressure > 0.08) {
+        this.valveAngle += dt * (0.4 + this.autoclavePressure * 1.1);
+      }
     }
 
     render() {
+      const info = this._getAutoclaveStatus();
       this.renderer.render({
         folio: this.folio,
         elapsed: this.elapsed,
         solveGlow: this.solveGlow,
         gameState: this.gameState,
+        autoclave: {
+          statusCode: info.code,
+          statusLabel: info.label,
+          pressure: this.autoclavePressure,
+          litSeals: this.status.litSeals,
+          totalSeals: this.status.totalSeals,
+          valveAngle: this.valveAngle,
+        },
       });
+    }
+
+    _computeTargetPressure() {
+      if (this.status.solved) return 1;
+      const sealRatio =
+        this.status.totalSeals > 0 ? this.status.litSeals / this.status.totalSeals : 0;
+      if (this.moves === 0 && sealRatio === 0) return 0;
+      return Math.min(0.92, 0.16 + sealRatio * 0.68 + Math.min(0.18, this.moves * 0.03));
+    }
+
+    _getAutoclaveStatus() {
+      if (this.status.solved) {
+        return { code: "sterilized", label: "Sterilized", short: "Sterilized" };
+      }
+      if (this.gameState === STATE.PAUSED) {
+        return { code: "paused", label: "Hold · Paused", short: "Paused" };
+      }
+      if (this.status.litSeals > 0) {
+        return { code: "active", label: "Steam Flowing", short: "Active" };
+      }
+      if (this.moves > 0 && this.gameState === STATE.PLAYING) {
+        return { code: "pressurizing", label: "Pressurizing", short: "Pressurizing" };
+      }
+      return { code: "standby", label: "Standby", short: "Standby" };
     }
 
     rotateTile(index) {
@@ -488,6 +530,12 @@
       this.dom.folioLabel.textContent = `Folio ${this.folio.numeral} · ${this.folio.title}`;
       this.dom.moves.textContent = String(this.moves);
       this.dom.seals.textContent = `${this.status.litSeals} / ${this.status.totalSeals}`;
+      if (this.dom.autoclaveStatus) {
+        const info = this._getAutoclaveStatus();
+        this.dom.autoclaveStatus.textContent = info.short;
+        const pill = this.dom.autoclaveStatus.closest(".stat-pill--status");
+        if (pill) pill.dataset.status = info.code;
+      }
       this.dom.inscription.textContent = this.folio.inscription;
       this._updateTimerDisplay();
 
