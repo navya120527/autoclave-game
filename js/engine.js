@@ -201,6 +201,21 @@
       this.folioTime = 0;
       this.solveGlow = 0;
       this.renderer.hoveredIndex = -1;
+      this.renderer.hoveredValveIndex = -1;
+      this.renderer.hoveredMirrorIndex = -1;
+
+      // Reset valves & mirror angles cleanly for each folio
+      this.valveAngle = 0;
+      this.valves = [
+        { open: false, angle: 0, targetAngle: 0, flash: 0 },
+        { open: false, angle: 0, targetAngle: 0, flash: 0 },
+      ];
+      this.mirrors = [
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+      ];
 
       // Reset chamber pressure & steam cycle on new folio load
       this.pressurePsi = 0;
@@ -213,12 +228,15 @@
       this.inkLevel = 100;
       this.laneAProgress = 0;
       this.laneBProgress = 0;
-      // Tighter default cycle timing on Level 2+ (Folio II, III, IV)
-      if (this.folioIndex >= 2) {
-        this.cycleDuration = 5;
-        if (this.dom.selectCycleDuration) this.dom.selectCycleDuration.value = "5";
+      // Tighter default cycle timing on Level 2+ (Folio II, III, IV), standard 10s on 0/I
+      this.cycleDuration = this.folioIndex >= 2 ? 5 : 10;
+      if (this.dom.selectCycleDuration) {
+        this.dom.selectCycleDuration.value = String(this.cycleDuration);
       }
       this._syncCycleUi();
+      this._syncInkDisplay();
+      this._syncLaneUi();
+      this._updatePressureDisplay();
 
       this.status = Puzzles.evaluateFolio(this.folio);
       this._syncHud();
