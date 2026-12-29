@@ -1,7 +1,10 @@
 /**
- * 2D HTML5 Canvas renderer for the illuminated manuscript puzzle spread.
- * Handles DPR-aware scaling, responsive letterboxing, procedural parchment
- * textures, ambient dust motes, tile geometry, and optional layout debug grid.
+ * 2D HTML5 Canvas renderer for the illuminated medieval manuscript puzzle spread
+ * and surrounding historical alchemical laboratory desk atmosphere.
+ *
+ * Handles DPR-aware scaling, responsive framing, procedural parchment & oak desk
+ * textures, illuminated borders, incidental margin illustrations, lab props,
+ * candlelit dust motes, tile geometry, and optional layout debug grid.
  */
 (function (root) {
   "use strict";
@@ -18,7 +21,6 @@
       this.cssHeight = CONFIG.VIRTUAL_HEIGHT;
       this.dpr = 1;
 
-      // Active CSS-space transform mapping the virtual page cleanly into the canvas
       this.transform = {
         scale: 1,
         offsetX: 0,
@@ -26,12 +28,22 @@
       };
 
       this.showDebugGrid = CONFIG.SHOW_DEBUG_GRID;
+      this.reducedMotion =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // Procedural offscreen surfaces (zero external image assets)
+      this.deskCanvas = Textures.createDeskTexture(
+        CONFIG.VIRTUAL_WIDTH,
+        CONFIG.VIRTUAL_HEIGHT
+      );
       this.parchmentCanvas = Textures.createParchmentTexture(
         CONFIG.VIRTUAL_WIDTH - CONFIG.PAGE_MARGIN_X * 2,
         CONFIG.VIRTUAL_HEIGHT - CONFIG.PAGE_MARGIN_Y * 2
       );
 
       this.dust = this._createDustParticles(CONFIG.DUST_PARTICLE_COUNT);
+      this.steam = this._createSteamWisps(7);
       this.hoveredIndex = -1;
     }
 
@@ -42,11 +54,24 @@
         list.push({
           x: rng() * CONFIG.VIRTUAL_WIDTH,
           y: rng() * CONFIG.VIRTUAL_HEIGHT,
-          r: 1.0 + rng() * 2.1,
+          r: 1.0 + rng() * 2.2,
           vx: (rng() - 0.5) * 9,
-          vy: -4 - rng() * 10,
+          vy: -4 - rng() * 9,
           alpha: 0.1 + rng() * 0.28,
           phase: rng() * Math.PI * 2,
+        });
+      }
+      return list;
+    }
+
+    _createSteamWisps(count) {
+      const rng = Textures.createRng(1666);
+      const list = [];
+      for (let i = 0; i < count; i += 1) {
+        list.push({
+          phase: i / count + rng() * 0.12,
+          drift: (rng() - 0.5) * 18,
+          size: 7 + rng() * 9,
         });
       }
       return list;
@@ -134,144 +159,543 @@
     }
 
     updateAmbient(dt) {
+      if (this.reducedMotion) return;
       for (let i = 0; i < this.dust.length; i += 1) {
         const p = this.dust[i];
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        if (p.y < -10) {
-          p.y = CONFIG.VIRTUAL_HEIGHT + 10;
-        }
-        if (p.x < -10) {
-          p.x = CONFIG.VIRTUAL_WIDTH + 10;
-        } else if (p.x > CONFIG.VIRTUAL_WIDTH + 10) {
-          p.x = -10;
-        }
+        if (p.y < -10) p.y = CONFIG.VIRTUAL_HEIGHT + 10;
+        if (p.x < -10) p.x = CONFIG.VIRTUAL_WIDTH + 10;
+        else if (p.x > CONFIG.VIRTUAL_WIDTH + 10) p.x = -10;
       }
     }
 
     render(state) {
       const ctx = this.ctx;
       const { folio, elapsed, solveGlow, gameState } = state;
+      const animTime = this.reducedMotion ? 0 : elapsed;
 
-      // Clear in physical pixels with deep scriptorium wood tone
+      // Natural candle flicker factor (subtle, never distracting)
+      const flicker = this.reducedMotion
+        ? 0.94
+        : 0.92 +
+          0.05 * Math.sin(animTime * 6.3) +
+          0.03 * Math.sin(animTime * 11.7 + 1.4);
+
+      // 1. Fill physical viewport with rich laboratory wood tone
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.fillStyle = "#201610";
-      ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
-
-      // Draw subtle radial desk light behind the folio
-      const bgGrad = ctx.createRadialGradient(
-        this.cssWidth * 0.5,
-        this.cssHeight * 0.48,
-        Math.min(this.cssWidth, this.cssHeight) * 0.1,
-        this.cssWidth * 0.5,
-        this.cssHeight * 0.5,
-        Math.max(this.cssWidth, this.cssHeight) * 0.72
+      const coverScale = Math.max(
+        this.cssWidth / this.deskCanvas.width,
+        this.cssHeight / this.deskCanvas.height
       );
-      bgGrad.addColorStop(0, "#3a291d");
-      bgGrad.addColorStop(0.55, "#241912");
-      bgGrad.addColorStop(1, "#160f0a");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
+      const dw = this.deskCanvas.width * coverScale;
+      const dh = this.deskCanvas.height * coverScale;
+      ctx.drawImage(
+        this.deskCanvas,
+        (this.cssWidth - dw) * 0.5,
+        (this.cssHeight - dh) * 0.5,
+        dw,
+        dh
+      );
 
-      // Enter virtual coordinate space
+      // Enter logical virtual coordinate space (1200 × 750)
       ctx.translate(this.transform.offsetX, this.transform.offsetY);
       ctx.scale(this.transform.scale, this.transform.scale);
 
-      this._drawBookSpread(ctx);
+      // 2. Leather-bound codex spread & illuminated vellum parchment
+      this._drawBookSpread(ctx, animTime);
+      this._drawIlluminatedBorders(ctx);
+
+      // 3. Incidental historical & alchemical illustrations in the margins
+      this._drawMarginIllustrations(ctx, folio);
+
+      // 4. Left manuscript column text & legend
       this._drawMarginColumn(ctx, folio, gameState);
+
+      // 5. Puzzle plate & playable ink/gold tiles
       this._drawBoardFrame(ctx, folio, solveGlow);
-      this._drawTiles(ctx, folio, elapsed, solveGlow);
-      this._drawDustMotes(ctx, elapsed);
+      this._drawTiles(ctx, folio, animTime, solveGlow);
+
+      // 6. Historical laboratory props resting around the manuscript edges
+      this._drawDeskProps(ctx, animTime, flicker);
+
+      // 7. Candlelight pool, floating dust motes & vignette atmosphere
+      this._drawCandleAtmosphere(ctx, animTime, flicker);
+      this._drawDustMotes(ctx, animTime);
 
       if (this.showDebugGrid) {
         this._drawDebugOverlay(ctx, folio);
       }
     }
 
-    _drawBookSpread(ctx) {
+    _drawBookSpread(ctx, animTime) {
       const x = CONFIG.PAGE_MARGIN_X;
       const y = CONFIG.PAGE_MARGIN_Y;
       const w = CONFIG.VIRTUAL_WIDTH - CONFIG.PAGE_MARGIN_X * 2;
       const h = CONFIG.VIRTUAL_HEIGHT - CONFIG.PAGE_MARGIN_Y * 2;
 
-      // Deep book cover shadow
+      // Deep book shadow on the oak desk
       ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.58)";
-      ctx.shadowBlur = 36;
-      ctx.shadowOffsetY = 14;
-      this._roundRect(ctx, x - 12, y - 8, w + 24, h + 16, 10);
-      ctx.fillStyle = "#3c2618";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+      ctx.shadowBlur = 44;
+      ctx.shadowOffsetX = 4;
+      ctx.shadowOffsetY = 16;
+      this._roundRect(ctx, x - 14, y - 10, w + 28, h + 20, 12);
+      ctx.fillStyle = "#331e12";
       ctx.fill();
       ctx.restore();
 
-      // Leather binding rim
-      ctx.strokeStyle = "#8a6234";
+      // Tooled leather binding cover with brass corner clasps
+      const leatherGrad = ctx.createLinearGradient(x - 14, y - 10, x + w + 14, y + h + 10);
+      leatherGrad.addColorStop(0, "#4e2d1a");
+      leatherGrad.addColorStop(0.5, "#361e11");
+      leatherGrad.addColorStop(1, "#2a160c");
+      ctx.fillStyle = leatherGrad;
+      this._roundRect(ctx, x - 14, y - 10, w + 28, h + 20, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = "#9d723d";
       ctx.lineWidth = 2;
-      this._roundRect(ctx, x - 12, y - 8, w + 24, h + 16, 10);
+      this._roundRect(ctx, x - 11, y - 7, w + 22, h + 14, 10);
       ctx.stroke();
 
-      // Stacked parchment page edges underneath
-      ctx.fillStyle = "#cbb084";
-      this._roundRect(ctx, x - 5, y + 3, w + 10, h + 4, 4);
-      ctx.fill();
-      ctx.fillStyle = "#dcc49a";
-      this._roundRect(ctx, x - 2, y + 1, w + 4, h + 2, 4);
-      ctx.fill();
+      // Ornate brass corner protectors on the leather binding
+      this._drawBrassClasp(ctx, x - 14, y - 10, 1, 1);
+      this._drawBrassClasp(ctx, x + w + 14, y - 10, -1, 1);
+      this._drawBrassClasp(ctx, x - 14, y + h + 10, 1, -1);
+      this._drawBrassClasp(ctx, x + w + 14, y + h + 10, -1, -1);
 
-      // Main parchment sheet texture
+      // Crimson silk ribbon bookmark trailing from the spine
+      const sway = this.reducedMotion ? 0 : Math.sin(animTime * 1.4) * 3.5;
+      ctx.save();
+      ctx.fillStyle = "#8a241b";
+      ctx.beginPath();
+      ctx.moveTo(336, y + h - 8);
+      ctx.lineTo(352, y + h - 8);
+      ctx.lineTo(354 + sway, y + h + 38);
+      ctx.lineTo(345 + sway, y + h + 28);
+      ctx.lineTo(336 + sway, y + h + 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#d9a955";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(340, y + h - 8);
+      ctx.lineTo(340 + sway * 0.9, y + h + 32);
+      ctx.stroke();
+      ctx.restore();
+
+      // Stacked parchment page edges showing codex thickness
+      const layers = [
+        { insetX: 7, insetY: 4, color: "#bda072" },
+        { insetX: 4, insetY: 2.5, color: "#cfb485" },
+        { insetX: 2, insetY: 1, color: "#e1ca9d" },
+      ];
+      layers.forEach((l) => {
+        ctx.fillStyle = l.color;
+        this._roundRect(ctx, x - l.insetX, y + l.insetY, w + l.insetX * 2, h + 3, 4);
+        ctx.fill();
+      });
+
+      // Main aged calfskin parchment spread
       ctx.save();
       this._roundRect(ctx, x, y, w, h, 4);
       ctx.clip();
       ctx.drawImage(this.parchmentCanvas, x, y, w, h);
 
-      // Subtle vertical fold line between margin page and puzzle plate
+      // Vertical spine gutter shadow & stitched binding threads
       const gutterX = 344;
-      const gutterGrad = ctx.createLinearGradient(gutterX - 28, 0, gutterX + 28, 0);
-      gutterGrad.addColorStop(0, "rgba(66, 44, 24, 0)");
-      gutterGrad.addColorStop(0.5, "rgba(66, 44, 24, 0.14)");
-      gutterGrad.addColorStop(1, "rgba(66, 44, 24, 0)");
+      const gutterGrad = ctx.createLinearGradient(gutterX - 36, 0, gutterX + 36, 0);
+      gutterGrad.addColorStop(0, "rgba(62, 38, 18, 0)");
+      gutterGrad.addColorStop(0.45, "rgba(62, 38, 18, 0.12)");
+      gutterGrad.addColorStop(0.5, "rgba(38, 22, 10, 0.28)");
+      gutterGrad.addColorStop(0.55, "rgba(62, 38, 18, 0.12)");
+      gutterGrad.addColorStop(1, "rgba(62, 38, 18, 0)");
       ctx.fillStyle = gutterGrad;
-      ctx.fillRect(gutterX - 28, y, 56, h);
+      ctx.fillRect(gutterX - 36, y, 72, h);
+
+      // Delicate binding stitches along the spine
+      ctx.strokeStyle = "rgba(86, 56, 30, 0.38)";
+      ctx.lineWidth = 1.6;
+      [115, 255, 395, 535, 635].forEach((sy) => {
+        ctx.beginPath();
+        ctx.moveTo(gutterX - 6, sy);
+        ctx.quadraticCurveTo(gutterX, sy + 2, gutterX + 6, sy);
+        ctx.stroke();
+      });
       ctx.restore();
-
-      // Double-ruled illuminated border
-      ctx.strokeStyle = CONFIG.PALETTE.goldLeaf;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 18, y + 18, w - 36, h - 36);
-
-      ctx.strokeStyle = "rgba(74, 52, 34, 0.42)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 24, y + 24, w - 48, h - 48);
-
-      // Corner flourishes
-      this._drawCornerFlourish(ctx, x + 24, y + 24, 1, 1);
-      this._drawCornerFlourish(ctx, x + w - 24, y + 24, -1, 1);
-      this._drawCornerFlourish(ctx, x + 24, y + h - 24, 1, -1);
-      this._drawCornerFlourish(ctx, x + w - 24, y + h - 24, -1, -1);
     }
 
-    _drawCornerFlourish(ctx, cx, cy, sx, sy) {
+    _drawBrassClasp(ctx, cx, cy, sx, sy) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(sx, sy);
+      const grad = ctx.createLinearGradient(0, 0, 26, 26);
+      grad.addColorStop(0, "#e6c16c");
+      grad.addColorStop(0.5, "#b38132");
+      grad.addColorStop(1, "#704d1b");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(28, 0);
+      ctx.lineTo(20, 9);
+      ctx.lineTo(9, 9);
+      ctx.lineTo(9, 20);
+      ctx.lineTo(0, 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#4d3210";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Tiny rivet
+      ctx.fillStyle = "#f4d88c";
+      ctx.beginPath();
+      ctx.arc(6, 6, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawIlluminatedBorders(ctx) {
+      const x = CONFIG.PAGE_MARGIN_X;
+      const y = CONFIG.PAGE_MARGIN_Y;
+      const w = CONFIG.VIRTUAL_WIDTH - CONFIG.PAGE_MARGIN_X * 2;
+      const h = CONFIG.VIRTUAL_HEIGHT - CONFIG.PAGE_MARGIN_Y * 2;
+
+      const bx = x + 16;
+      const by = y + 16;
+      const bw = w - 32;
+      const bh = h - 32;
+
+      ctx.save();
+
+      // Outer ink hair-line
+      ctx.strokeStyle = "rgba(45, 33, 24, 0.5)";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      // Gold leaf principal border frame
+      ctx.strokeStyle = CONFIG.PALETTE.goldLeaf;
+      ctx.lineWidth = 3.2;
+      ctx.strokeRect(bx + 4, by + 4, bw - 8, bh - 8);
+
+      // Inner lapis & sepia double-rule
+      ctx.strokeStyle = "rgba(44, 76, 107, 0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(bx + 10, by + 10, bw - 20, bh - 20);
+
+      ctx.strokeStyle = "rgba(74, 52, 34, 0.38)";
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(bx + 14, by + 14, bw - 28, bh - 28);
+
+      // Repeating medieval illuminated lozenge & bead pattern along top & bottom edges
+      const step = 36;
+      for (let px = bx + 54; px <= bx + bw - 54; px += step) {
+        this._drawBorderLozenge(ctx, px, by + 7, ((px - bx) / step) % 2 === 0);
+        this._drawBorderLozenge(ctx, px, by + bh - 7, ((px - bx) / step) % 2 === 1);
+      }
+
+      // Repeating pattern along left & right edges
+      for (let py = by + 54; py <= by + bh - 54; py += step) {
+        this._drawBorderLozenge(ctx, bx + 7, py, ((py - by) / step) % 2 === 0);
+        this._drawBorderLozenge(ctx, bx + bw - 7, py, ((py - by) / step) % 2 === 1);
+      }
+
+      // Delicate herbal ivy vine tendrils creeping along horizontal borders
+      this._drawVineRail(ctx, bx + 76, by + 21, 1, 1, 3);
+      this._drawVineRail(ctx, bx + bw - 76, by + 21, -1, 1, 3);
+      this._drawVineRail(ctx, bx + 76, by + bh - 21, 1, -1, 3);
+      this._drawVineRail(ctx, bx + bw - 76, by + bh - 21, -1, -1, 3);
+
+      // Gilded acanthus & lapis corner medallions
+      this._drawIlluminatedCorner(ctx, bx + 12, by + 12, 1, 1);
+      this._drawIlluminatedCorner(ctx, bx + bw - 12, by + 12, -1, 1);
+      this._drawIlluminatedCorner(ctx, bx + 12, by + bh - 12, 1, -1);
+      this._drawIlluminatedCorner(ctx, bx + bw - 12, by + bh - 12, -1, -1);
+
+      ctx.restore();
+    }
+
+    _drawBorderLozenge(ctx, cx, cy, isRubric) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = isRubric ? CONFIG.PALETTE.rubricRed : CONFIG.PALETTE.lapisAccent;
+      ctx.beginPath();
+      ctx.moveTo(0, -4.2);
+      ctx.lineTo(4.2, 0);
+      ctx.lineTo(0, 4.2);
+      ctx.lineTo(-4.2, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = CONFIG.PALETTE.goldBright;
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawVineRail(ctx, startX, y, sx, sy, leaves) {
+      ctx.save();
+      ctx.translate(startX, y);
+      ctx.scale(sx, sy);
+      ctx.strokeStyle = "rgba(86, 62, 36, 0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 0; i < leaves; i += 1) {
+        const x1 = i * 44;
+        ctx.quadraticCurveTo(x1 + 14, -6, x1 + 28, 0);
+        ctx.quadraticCurveTo(x1 + 36, 4, x1 + 44, 0);
+      }
+      ctx.stroke();
+
+      // Tiny herbal leaves & gilded berries
+      for (let i = 0; i < leaves; i += 1) {
+        const lx = i * 44 + 22;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(68, 96, 62, 0.58)" : "rgba(44, 76, 107, 0.5)";
+        ctx.beginPath();
+        ctx.ellipse(lx, -5, 6, 2.7, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = i % 2 === 0 ? CONFIG.PALETTE.rubricRed : CONFIG.PALETTE.goldLeaf;
+        ctx.beginPath();
+        ctx.arc(lx + 18, 3, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawIlluminatedCorner(ctx, cx, cy, sx, sy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sx, sy);
+
+      // Lapis lazuli square backing
+      ctx.fillStyle = CONFIG.PALETTE.lapisAccent;
+      this._roundRect(ctx, -10, -10, 30, 30, 4);
+      ctx.fill();
+
+      // Gold leaf inner border
+      ctx.strokeStyle = CONFIG.PALETTE.goldBright;
+      ctx.lineWidth = 2;
+      this._roundRect(ctx, -7, -7, 24, 24, 3);
+      ctx.stroke();
+
+      // Vermilion diamond core
+      ctx.fillStyle = CONFIG.PALETTE.rubricRed;
+      ctx.beginPath();
+      ctx.moveTo(5, -4);
+      ctx.lineTo(14, 5);
+      ctx.lineTo(5, 14);
+      ctx.lineTo(-4, 5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Central gilded dot
+      ctx.fillStyle = CONFIG.PALETTE.goldBright;
+      ctx.beginPath();
+      ctx.arc(5, 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sweeping gold acanthus curls extending into the margin
       ctx.strokeStyle = CONFIG.PALETTE.goldLeaf;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, 26);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(26, 0);
+      ctx.moveTo(20, 2);
+      ctx.quadraticCurveTo(42, -2, 52, 8);
+      ctx.moveTo(2, 20);
+      ctx.quadraticCurveTo(-2, 42, 8, 52);
       ctx.stroke();
 
-      ctx.fillStyle = CONFIG.PALETTE.rubricRed;
+      ctx.restore();
+    }
+
+    /**
+     * Incidental medieval scientific & alchemical illustrations in the open margins
+     * around the puzzle plate. Delicate ink/wash opacity ensures zero clutter.
+     */
+    _drawMarginIllustrations(ctx, folio) {
+      const m = this.getBoardMetrics(folio);
+
+      // 1. Subtle Alembic distillation vessel in upper-left margin corner beside title
+      this._drawAlembicSketch(ctx, 134, 152, 0.56);
+
+      // 2. Delicate Sun & Crescent miniature flanking the drop-cap folio badge
+      this._drawSunSketch(ctx, 294, 178, 17);
+
+      // 3. Subtle autoclave / celestial brass ring diagram on the right plate margin
+      if (m.gridX + m.gridW < 1030) {
+        this._drawAstrolabeSketch(ctx, 1052, 166, 36);
+        this._drawPressureGaugeSketch(ctx, 1052, 578, 30);
+      } else {
+        // Still show crisp mini-diagrams in the corner pockets for 4×4+ boards
+        this._drawAstrolabeSketch(ctx, 1054, 134, 28);
+        this._drawPressureGaugeSketch(ctx, 1054, 616, 25);
+      }
+
+      // 4. Tiny botanical quill flourish under the legend box in the left column
+      this._drawBotanicalSprig(ctx, 216, 650, 0.9);
+    }
+
+    _drawAlembicSketch(ctx, cx, cy, scale) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = "rgba(88, 58, 34, 0.42)";
+      ctx.lineWidth = 2;
+
+      // Soft amber wash inside the flask bulb
+      ctx.fillStyle = "rgba(218, 160, 66, 0.16)";
       ctx.beginPath();
-      ctx.arc(8, 8, 3.2, 0, Math.PI * 2);
+      ctx.arc(0, 18, 22, 0.15, Math.PI - 0.15);
+      ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = CONFIG.PALETTE.inkSepia;
-      ctx.lineWidth = 1;
+      // Bulb body
       ctx.beginPath();
-      ctx.arc(16, 16, 5, Math.PI, Math.PI * 1.5);
+      ctx.arc(0, 14, 24, -Math.PI * 0.34, Math.PI * 1.34);
       ctx.stroke();
+
+      // Neck & domed alembic cap
+      ctx.beginPath();
+      ctx.moveTo(-11, -7);
+      ctx.lineTo(-10, -24);
+      ctx.arc(0, -24, 10, Math.PI, 0);
+      ctx.lineTo(11, -7);
+      ctx.stroke();
+
+      // Condensing spout curving right
+      ctx.beginPath();
+      ctx.moveTo(8, -28);
+      ctx.quadraticCurveTo(30, -34, 34, -8);
+      ctx.stroke();
+
+      // Liquid meniscus line
+      ctx.strokeStyle = "rgba(159, 51, 36, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-21, 18);
+      ctx.lineTo(21, 18);
+      ctx.stroke();
+
+      ctx.font = `italic 15px ${CONFIG.FONTS.serif}`;
+      ctx.fillStyle = "rgba(92, 62, 36, 0.55)";
+      ctx.textAlign = "center";
+      ctx.fillText("Fig. I", 0, 56);
+      ctx.restore();
+    }
+
+    _drawSunSketch(ctx, cx, cy, r) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = "rgba(182, 128, 44, 0.58)";
+      ctx.fillStyle = "rgba(224, 184, 97, 0.28)";
+      ctx.lineWidth = 1.3;
+
+      // Rays
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * Math.PI * 2;
+        const inner = r * 0.62;
+        const outer = i % 2 === 0 ? r * 1.15 : r * 0.92;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawAstrolabeSketch(ctx, cx, cy, r) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = "rgba(44, 76, 107, 0.38)";
+      ctx.lineWidth = 1.2;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(168, 120, 48, 0.42)";
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Tilted armillary ellipse
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.96, r * 0.36, -0.45, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Degree ticks & center cross
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.15, 0);
+      ctx.lineTo(r * 1.15, 0);
+      ctx.moveTo(0, -r * 1.15);
+      ctx.lineTo(0, r * 1.15);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(159, 51, 36, 0.55)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawPressureGaugeSketch(ctx, cx, cy, r) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = "rgba(88, 58, 34, 0.42)";
+      ctx.lineWidth = 1.4;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dial ticks
+      for (let i = -3; i <= 3; i += 1) {
+        const a = -Math.PI * 0.5 + i * 0.38;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58);
+        ctx.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78);
+        ctx.stroke();
+      }
+      // Brass needle
+      ctx.strokeStyle = "rgba(159, 51, 36, 0.62)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.lineTo(r * 0.5, -r * 0.48);
+      ctx.stroke();
+
+      ctx.font = `italic 12px ${CONFIG.FONTS.serif}`;
+      ctx.fillStyle = "rgba(92, 62, 36, 0.55)";
+      ctx.textAlign = "center";
+      ctx.fillText("Fig. II", 0, r + 15);
+      ctx.restore();
+    }
+
+    _drawBotanicalSprig(ctx, cx, cy, scale) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = "rgba(86, 62, 36, 0.46)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-48, 0);
+      ctx.quadraticCurveTo(0, -8, 48, 0);
+      ctx.stroke();
+      [-28, 0, 28].forEach((lx, idx) => {
+        ctx.fillStyle =
+          idx === 1 ? "rgba(159, 51, 36, 0.45)" : "rgba(68, 96, 62, 0.45)";
+        ctx.beginPath();
+        ctx.ellipse(lx, -5, 7, 3, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+      });
       ctx.restore();
     }
 
@@ -283,7 +707,6 @@
       ctx.save();
       ctx.textAlign = "center";
 
-      // Small chapter caption
       ctx.fillStyle = CONFIG.PALETTE.rubricRed;
       ctx.font = `600 13px ${CONFIG.FONTS.display}`;
       ctx.fillText("SCRIPTORIUM", centerX, 118);
@@ -293,7 +716,7 @@
       this._roundRect(ctx, centerX - 42, 138, 84, 84, 6);
       ctx.fill();
       ctx.strokeStyle = CONFIG.PALETTE.goldBright;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.6;
       this._roundRect(ctx, centerX - 36, 144, 72, 72, 4);
       ctx.stroke();
 
@@ -328,32 +751,33 @@
       this._drawWrappedText(ctx, folio.inscription, centerX, 358, colW, 28);
 
       // Legend box near bottom of margin column
-      const legendY = 505;
-      ctx.strokeStyle = "rgba(108, 82, 58, 0.34)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(colX + 8, legendY, colW - 16, 126);
+      const legendY = 496;
+      ctx.fillStyle = "rgba(248, 236, 210, 0.35)";
+      this._roundRect(ctx, colX + 8, legendY, colW - 16, 124, 4);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(108, 82, 58, 0.38)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
 
       ctx.textAlign = "left";
       ctx.font = `600 12px ${CONFIG.FONTS.display}`;
       ctx.fillStyle = CONFIG.PALETTE.inkSepia;
       ctx.fillText("KEY TO SYMBOLS", colX + 26, legendY + 26);
 
-      // Source legend swatch
       this._drawLegendDot(ctx, colX + 36, legendY + 56, CONFIG.PALETTE.rubricRed, "✦");
       ctx.fillStyle = CONFIG.PALETTE.inkDark;
       ctx.font = `500 17px ${CONFIG.FONTS.serif}`;
       ctx.fillText("Rubric Source", colX + 58, legendY + 62);
 
-      // Seal legend swatch
       this._drawLegendDot(ctx, colX + 36, legendY + 94, CONFIG.PALETTE.goldLeaf, "◈");
       ctx.fillStyle = CONFIG.PALETTE.inkDark;
       ctx.fillText("Wax Seal Goal", colX + 58, legendY + 100);
 
-      // Subtle Latin rubric note at bottom
+      // Latin rubric annotation at bottom
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(108, 82, 58, 0.72)";
+      ctx.fillStyle = "rgba(108, 82, 58, 0.78)";
       ctx.font = `italic 500 15px ${CONFIG.FONTS.serif}`;
-      ctx.fillText(folio.marginNote, centerX, 660);
+      ctx.fillText(folio.marginNote, centerX, 668);
 
       ctx.restore();
     }
@@ -380,22 +804,26 @@
       const m = this.getBoardMetrics(folio);
 
       ctx.save();
-      // Subtle recessed parchment plate for the puzzle grid
-      ctx.fillStyle = "rgba(116, 86, 52, 0.08)";
+      ctx.fillStyle = "rgba(108, 76, 44, 0.085)";
       this._roundRect(ctx, m.panelX, m.panelY, m.panelW, m.panelH, 6);
       ctx.fill();
 
-      // Glowing golden halo when solved
+      // Delicate double corner ticks around the plate frame
+      ctx.strokeStyle = "rgba(179, 129, 50, 0.35)";
+      ctx.lineWidth = 1;
+      this._roundRect(ctx, m.panelX + 6, m.panelY + 6, m.panelW - 12, m.panelH - 12, 4);
+      ctx.stroke();
+
       if (solveGlow > 0.01) {
-        ctx.shadowColor = "rgba(224, 184, 97, 0.7)";
-        ctx.shadowBlur = 24 * solveGlow;
+        ctx.shadowColor = "rgba(224, 184, 97, 0.75)";
+        ctx.shadowBlur = 26 * solveGlow;
       }
 
       ctx.strokeStyle =
         solveGlow > 0.01
           ? CONFIG.PALETTE.goldBright
-          : "rgba(108, 82, 58, 0.45)";
-      ctx.lineWidth = 2;
+          : "rgba(108, 82, 58, 0.48)";
+      ctx.lineWidth = 2.2;
       this._roundRect(ctx, m.gridX - 10, m.gridY - 10, m.gridW + 20, m.gridH + 20, 6);
       ctx.stroke();
       ctx.restore();
@@ -414,18 +842,17 @@
         const inner = m.tileSize - gap * 2;
         const hovered = i === this.hoveredIndex && !t.locked && t.type !== "empty";
 
-        // Base parchment tile card
         ctx.save();
         if (t.type === "empty") {
-          ctx.fillStyle = "rgba(218, 194, 152, 0.28)";
+          ctx.fillStyle = "rgba(218, 194, 152, 0.24)";
           this._roundRect(ctx, tx + gap, ty + gap, inner, inner, 5);
           ctx.fill();
-          ctx.strokeStyle = "rgba(138, 106, 68, 0.2)";
+          ctx.strokeStyle = "rgba(138, 106, 68, 0.22)";
           ctx.lineWidth = 1;
           ctx.stroke();
 
           if (t.glyph) {
-            ctx.fillStyle = "rgba(138, 106, 68, 0.34)";
+            ctx.fillStyle = "rgba(138, 106, 68, 0.36)";
             ctx.font = `${Math.round(m.tileSize * 0.26)}px ${CONFIG.FONTS.serif}`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
@@ -435,7 +862,6 @@
           continue;
         }
 
-        // Card fill & border
         ctx.fillStyle = t.locked
           ? CONFIG.PALETTE.tileLockedFill
           : hovered
@@ -443,8 +869,8 @@
             : CONFIG.PALETTE.tileFill;
 
         if (hovered) {
-          ctx.shadowColor = "rgba(198, 146, 56, 0.36)";
-          ctx.shadowBlur = 12;
+          ctx.shadowColor = "rgba(198, 146, 56, 0.4)";
+          ctx.shadowBlur = 13;
         }
 
         this._roundRect(ctx, tx + gap, ty + gap, inner, inner, 6);
@@ -452,29 +878,20 @@
 
         ctx.shadowBlur = 0;
         ctx.strokeStyle = t.lit
-          ? "rgba(178, 56, 38, 0.55)"
+          ? "rgba(178, 56, 38, 0.58)"
           : hovered
             ? CONFIG.PALETTE.goldLeaf
             : CONFIG.PALETTE.tileBorder;
         ctx.lineWidth = hovered ? 2.2 : 1.4;
         ctx.stroke();
 
-        // Subtle inner ruled square
         ctx.strokeStyle = "rgba(108, 82, 58, 0.14)";
         ctx.lineWidth = 1;
-        this._roundRect(
-          ctx,
-          tx + gap + 6,
-          ty + gap + 6,
-          inner - 12,
-          inner - 12,
-          4
-        );
+        this._roundRect(ctx, tx + gap + 6, ty + gap + 6, inner - 12, inner - 12, 4);
         ctx.stroke();
 
-        // Small rotation-hint brass pins on movable tiles
         if (!t.locked) {
-          ctx.fillStyle = hovered ? CONFIG.PALETTE.goldLeaf : "rgba(148, 114, 68, 0.45)";
+          ctx.fillStyle = hovered ? CONFIG.PALETTE.goldLeaf : "rgba(148, 114, 68, 0.48)";
           const o = gap + 11;
           ctx.beginPath();
           ctx.arc(tx + o, ty + o, 2, 0, Math.PI * 2);
@@ -485,7 +902,6 @@
         }
         ctx.restore();
 
-        // Draw rotated ink conduits & center ornament
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(t.displayAngle);
@@ -498,10 +914,8 @@
       const half = size * 0.5;
       const mask = tile.baseMask;
       const channelW = Math.max(10, size * 0.15);
-
       const pulse = tile.lit ? 0.5 + 0.5 * Math.sin(elapsed * 4.2 + tile.index * 0.7) : 0;
 
-      // Helper draws all arms present in baseMask
       const strokeArms = (strokeStyle, lineWidth) => {
         ctx.strokeStyle = strokeStyle;
         ctx.lineWidth = lineWidth;
@@ -526,16 +940,9 @@
         ctx.stroke();
       };
 
-      // Outer ink border
       strokeArms(CONFIG.PALETTE.inkDark, channelW + 5);
+      strokeArms(tile.lit ? CONFIG.PALETTE.inkChannelLit : "#8f7454", channelW);
 
-      // Base brass/sepia ink channel
-      strokeArms(
-        tile.lit ? CONFIG.PALETTE.inkChannelLit : "#8f7454",
-        channelW
-      );
-
-      // Illuminated golden center ribbon when connected to the source
       if (tile.lit) {
         const innerColor =
           solveGlow > 0.05
@@ -546,7 +953,6 @@
         strokeArms("rgba(248, 238, 217, 0.3)", Math.max(2, channelW * 0.2));
       }
 
-      // Draw specialized centerpiece ornament
       if (tile.type === "source") {
         this._drawSourceEmblem(ctx, size, elapsed);
       } else if (tile.type === "seal") {
@@ -565,7 +971,6 @@
         ctx.textBaseline = "middle";
         ctx.fillText("✦", 0, 1);
       } else {
-        // Neat circular joint cap
         ctx.fillStyle = tile.lit ? CONFIG.PALETTE.goldBright : CONFIG.PALETTE.inkDark;
         ctx.beginPath();
         ctx.arc(0, 0, channelW * 0.42, 0, Math.PI * 2);
@@ -610,7 +1015,6 @@
         ctx.shadowBlur = (16 + solveGlow * 12) * pulse;
       }
 
-      // Scalloped wax seal silhouette
       ctx.fillStyle = lit ? CONFIG.PALETTE.rubricRed : "#6e5543";
       ctx.beginPath();
       const lobes = 12;
@@ -640,12 +1044,245 @@
       ctx.restore();
     }
 
+    /**
+     * Historical laboratory desk props framing the manuscript corners.
+     */
+    _drawDeskProps(ctx, animTime, flicker) {
+      // Upper-left: Flickering brass candlestick
+      this._drawCandleProp(ctx, 42, 60, animTime, flicker);
+
+      // Upper-right: Glass inkwell & goose-feather quill resting diagonally
+      this._drawInkwellAndQuill(ctx, 1152, 86);
+
+      // Lower-left: Brass magnifying lens resting on the wood desk corner
+      this._drawMagnifierProp(ctx, 44, 672);
+
+      // Lower-right: Glowing alchemical round-bottom flask with rising steam wisps
+      this._drawAlchemyFlaskProp(ctx, 1152, 668, animTime);
+    }
+
+    _drawCandleProp(ctx, cx, cy, animTime, flicker) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Brass saucer shadow
+      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 6;
+      const brass = ctx.createRadialGradient(-6, -6, 3, 0, 0, 29);
+      brass.addColorStop(0, "#f2cf7c");
+      brass.addColorStop(0.55, "#b38132");
+      brass.addColorStop(1, "#5c3f14");
+      ctx.fillStyle = brass;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Beeswax stub
+      ctx.fillStyle = "#efe0bc";
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#c9ab78";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Animated flame glow
+      const swayX = this.reducedMotion ? 0 : Math.sin(animTime * 7.8) * 1.6;
+      const flameR = 11 * flicker;
+      const glow = ctx.createRadialGradient(swayX, -2, 1, swayX, -2, flameR * 4.5);
+      glow.addColorStop(0, "rgba(255, 226, 138, 0.68)");
+      glow.addColorStop(0.45, "rgba(255, 166, 62, 0.24)");
+      glow.addColorStop(1, "rgba(255, 140, 40, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(swayX, -2, flameR * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flame core
+      ctx.fillStyle = "#fff5cb";
+      ctx.beginPath();
+      ctx.arc(swayX, -1, 5.2 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffae42";
+      ctx.beginPath();
+      ctx.arc(swayX, 0, 7 * flicker, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.55;
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _drawInkwellAndQuill(ctx, cx, cy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Inkwell shadow & octagonal glass bottle
+      ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 5;
+      ctx.fillStyle = "#1c181d";
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = "#9d8360";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Specular ink sheen
+      ctx.fillStyle = "rgba(182, 206, 228, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(-6, -6, 6, 3.2, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Goose-feather quill resting downward-left
+      ctx.rotate(2.15);
+      ctx.strokeStyle = "#d9c9a8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(74, 0);
+      ctx.stroke();
+
+      const featherGrad = ctx.createLinearGradient(18, -10, 78, 10);
+      featherGrad.addColorStop(0, "#f3ead4");
+      featherGrad.addColorStop(0.65, "#dfd0b2");
+      featherGrad.addColorStop(1, "#a8916f");
+      ctx.fillStyle = featherGrad;
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.quadraticCurveTo(42, -16, 80, -2);
+      ctx.quadraticCurveTo(46, 13, 18, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawMagnifierProp(ctx, cx, cy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.78);
+
+      // Handle
+      ctx.fillStyle = "#5a3219";
+      ctx.strokeStyle = "#c89b49";
+      ctx.lineWidth = 1.6;
+      this._roundRect(ctx, -38, -5, 28, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass ring & glass lens
+      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "rgba(196, 222, 226, 0.22)";
+      ctx.beginPath();
+      ctx.arc(8, 0, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = "#d7aa54";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Lens specular highlight
+      ctx.strokeStyle = "rgba(255, 248, 226, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(8, 0, 14, -2.3, -1.0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawAlchemyFlaskProp(ctx, cx, cy, animTime) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Rising gentle steam wisps (nod to historical autoclave lab)
+      for (let i = 0; i < this.steam.length; i += 1) {
+        const w = this.steam[i];
+        const t = (animTime * 0.22 + w.phase) % 1;
+        const sy = -18 - t * 62;
+        const sx = Math.sin(t * Math.PI * 2 + i) * 8 + w.drift * t * 0.4;
+        const alpha = Math.sin(t * Math.PI) * 0.17;
+        ctx.fillStyle = `rgba(244, 232, 206, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, w.size * (0.65 + t * 0.75), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flask glow on oak table
+      const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
+      glow.addColorStop(0, "rgba(116, 178, 134, 0.35)");
+      glow.addColorStop(1, "rgba(116, 178, 134, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Round-bottom glass bulb viewed overhead-angled
+      ctx.fillStyle = "rgba(42, 82, 62, 0.85)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(218, 224, 204, 0.55)";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Glass neck rim
+      ctx.fillStyle = "rgba(214, 228, 212, 0.26)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#d9c9a8";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Highlight arc
+      ctx.strokeStyle = "rgba(255, 252, 235, 0.42)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, -2.5, -1.25);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawCandleAtmosphere(ctx, animTime, flicker) {
+      // Soft warm directional candle wash coming from upper-left prop
+      const light = ctx.createRadialGradient(54, 68, 40, 220, 220, 820);
+      light.addColorStop(0, `rgba(255, 198, 108, ${(0.12 * flicker).toFixed(3)})`);
+      light.addColorStop(0.45, `rgba(255, 178, 86, ${(0.045 * flicker).toFixed(3)})`);
+      light.addColorStop(1, "rgba(255, 160, 68, 0)");
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+
+      // Gentle vignette around outer frame corners for historical studio depth
+      const vig = ctx.createRadialGradient(
+        CONFIG.VIRTUAL_WIDTH * 0.5,
+        CONFIG.VIRTUAL_HEIGHT * 0.5,
+        360,
+        CONFIG.VIRTUAL_WIDTH * 0.5,
+        CONFIG.VIRTUAL_HEIGHT * 0.5,
+        740
+      );
+      vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vig.addColorStop(1, "rgba(10, 5, 2, 0.34)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+    }
+
     _drawDustMotes(ctx, elapsed) {
       ctx.save();
       for (let i = 0; i < this.dust.length; i += 1) {
         const p = this.dust[i];
         const flicker = 0.65 + 0.35 * Math.sin(elapsed * 1.6 + p.phase);
-        ctx.fillStyle = `rgba(248, 224, 168, ${(p.alpha * flicker).toFixed(3)})`;
+        ctx.fillStyle = `rgba(250, 226, 166, ${(p.alpha * flicker).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -662,7 +1299,7 @@
       ctx.strokeRect(m.gridX, m.gridY, m.gridW, m.gridH);
 
       ctx.fillStyle = "rgba(18, 42, 70, 0.85)";
-      ctx.fillRect(10, 10, 290, 28);
+      ctx.fillRect(10, 10, 300, 28);
       ctx.fillStyle = "#e6f2ff";
       ctx.font = "12px monospace";
       ctx.fillText(
