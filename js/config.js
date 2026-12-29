@@ -20,6 +20,7 @@
     PLAYING: "playing",
     PAUSED: "paused",
     SOLVED: "solved",
+    FAILED: "failed",
   });
 
   const CONFIG = Object.freeze({

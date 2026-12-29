@@ -235,9 +235,15 @@
       this._toggleOverlay(this.dom.overlayTitle, nextState === STATE.TITLE);
       this._toggleOverlay(this.dom.overlayPause, nextState === STATE.PAUSED);
       this._toggleOverlay(this.dom.overlaySolved, nextState === STATE.SOLVED);
+      this._toggleOverlay(this.dom.overlayFailed, nextState === STATE.FAILED);
 
       if (nextState === STATE.TITLE) {
         this._renderLevelGrid();
+      }
+
+      if (nextState === STATE.FAILED && this.dom.failedSummary) {
+        this.dom.failedSummary.textContent =
+          this.failureReason || "Pressure limit or ink timing condition was violated.";
       }
 
       if (nextState === STATE.SOLVED) {
@@ -299,12 +305,16 @@
 
           if (this.inkLevel <= 0 && this.folioIndex >= 2) {
             this.cycleRunning = false;
-            this.setState(STATE.PAUSED);
-            if (this.dom.inscription) {
-              this.dom.inscription.textContent =
-                "✗ Ink depleted before sterilization! Press [R] or Reset Folio to retry.";
-            }
+            this.failureReason = `Marginalia ink depleted before ${this.folio.title} could be sterilized (${this.moves} turns, ${this._formatTime(this.folioTime)}).`;
+            this.setState(STATE.FAILED);
           }
+        }
+
+        // Critical overpressure violation (> 21.8 PSI) triggers failure screen
+        if (!this.status.solved && this.pressurePsi >= 21.8) {
+          this.cycleRunning = false;
+          this.failureReason = `Critical overpressure reached (${this.pressurePsi.toFixed(1)} PSI). Open Vent Valve [2] earlier to stay within 11–17 PSI.`;
+          this.setState(STATE.FAILED);
         }
       }
 
@@ -791,6 +801,14 @@
         this.loadFolio(this.folioIndex, true);
       });
       this.dom.btnSolvedMenu.addEventListener("click", () => this.openMainMenu("home"));
+
+      // Failure overlay controls
+      if (this.dom.btnRetryFailed) {
+        this.dom.btnRetryFailed.addEventListener("click", () => this.loadFolio(this.folioIndex, true));
+      }
+      if (this.dom.btnFailedMenu) {
+        this.dom.btnFailedMenu.addEventListener("click", () => this.openMainMenu("home"));
+      }
 
       // Footer quick-jump tabs
       this.dom.folioTabs.forEach((tab) => {

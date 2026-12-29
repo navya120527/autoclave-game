@@ -62,6 +62,12 @@
       btnReplayFolio: document.getElementById("btn-replay-folio"),
       btnSolvedMenu: document.getElementById("btn-solved-menu"),
 
+      // Failure overlay
+      overlayFailed: document.getElementById("overlay-failed"),
+      failedSummary: document.getElementById("failed-summary"),
+      btnRetryFailed: document.getElementById("btn-retry-failed"),
+      btnFailedMenu: document.getElementById("btn-failed-menu"),
+
       folioTabs: Array.from(document.querySelectorAll(".folio-tab")),
     };
 
