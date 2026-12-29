@@ -176,6 +176,33 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-pill--pressure .stat-value {
+  font-size: 0.82rem;
+  color: var(--parchment-light);
+}
+
+.stat-pill--pressure[data-band="safe"] {
+  border-color: rgba(116, 198, 140, 0.55);
+  background: rgba(24, 54, 36, 0.68);
+}
+
+.stat-pill--pressure[data-band="safe"] .stat-value {
+  color: #a8f0bc;
+}
+
+.stat-pill--pressure[data-band="high"] {
+  border-color: rgba(235, 92, 72, 0.72);
+  background: rgba(84, 22, 16, 0.78);
+}
+
+.stat-pill--pressure[data-band="high"] .stat-value {
+  color: #ffb0a3;
+}
+
+.stat-pill--pressure[data-band="low"] .stat-value {
+  color: #f6c970;
+}
+
 .stat-pill--status .stat-value {
   font-size: 0.78rem;
   letter-spacing: 0.06em;
@@ -786,7 +813,34 @@ body {
     min-width: 0;
   }
 
-  .stat-pill--status .stat-value {
+  .stat-pill--pressure .stat-value {
+  font-size: 0.82rem;
+  color: var(--parchment-light);
+}
+
+.stat-pill--pressure[data-band="safe"] {
+  border-color: rgba(116, 198, 140, 0.55);
+  background: rgba(24, 54, 36, 0.68);
+}
+
+.stat-pill--pressure[data-band="safe"] .stat-value {
+  color: #a8f0bc;
+}
+
+.stat-pill--pressure[data-band="high"] {
+  border-color: rgba(235, 92, 72, 0.72);
+  background: rgba(84, 22, 16, 0.78);
+}
+
+.stat-pill--pressure[data-band="high"] .stat-value {
+  color: #ffb0a3;
+}
+
+.stat-pill--pressure[data-band="low"] .stat-value {
+  color: #f6c970;
+}
+
+.stat-pill--status .stat-value {
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;

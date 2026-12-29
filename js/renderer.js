@@ -45,6 +45,7 @@
       this.dust = this._createDustParticles(CONFIG.DUST_PARTICLE_COUNT);
       this.steam = this._createSteamWisps(7);
       this.hoveredIndex = -1;
+      this.hoveredValveIndex = -1;
     }
 
     _createDustParticles(count) {
@@ -137,6 +138,47 @@
         gridH,
         tileSize,
       };
+    }
+
+    /**
+     * Exact virtual-space coordinates for the interactive steam valves
+     * around the autoclave mechanism (shared by rendering and hit-testing).
+     */
+    getValveControls(folio) {
+      const m = this.getBoardMetrics(folio);
+      return [
+        {
+          id: "upper",
+          keyLabel: "1",
+          label: "Feed",
+          x: m.panelX - 6,
+          y: m.panelY + 126,
+          r: 21,
+        },
+        {
+          id: "lower",
+          keyLabel: "2",
+          label: "Vent",
+          x: m.panelX - 6,
+          y: m.panelY + m.panelH - 126,
+          r: 18,
+        },
+      ];
+    }
+
+    hitTestValve(folio, vx, vy) {
+      if (!folio) return -1;
+      const valves = this.getValveControls(folio);
+      for (let i = 0; i < valves.length; i += 1) {
+        const v = valves[i];
+        const dx = vx - v.x;
+        const dy = vy - v.y;
+        const hitR = v.r + 8;
+        if (dx * dx + dy * dy <= hitR * hitR) {
+          return i;
+        }
+      }
+      return -1;
     }
 
     hitTestTile(folio, vx, vy) {
@@ -882,9 +924,20 @@
       ctx.textBaseline = "middle";
       ctx.fillText(autoclave.statusCode === "sterilized" ? "✓" : "✦", claspX, claspY);
 
-      // Left-flank rotary brass steam valves
-      this._drawSteamValve(ctx, px - 6, py + 126, 20, autoclave.valveAngle);
-      this._drawSteamValve(ctx, px - 6, py + ph - 126, 17, -autoclave.valveAngle * 0.8);
+      // Left-flank interactive rotary brass steam valves
+      const valveDefs = this.getValveControls(folio);
+      const valveStates = autoclave.valves || [];
+      valveDefs.forEach((vd, idx) => {
+        const vs = valveStates[idx] || { open: false, angle: autoclave.valveAngle * (idx === 0 ? 1 : -0.8), flash: 0 };
+        const hovered = idx === this.hoveredValveIndex;
+        this._drawSteamValve(ctx, vd.x, vd.y, vd.r, vs.angle, {
+          open: vs.open,
+          flash: vs.flash,
+          hovered,
+          keyLabel: vd.keyLabel,
+          animTime,
+        });
+      });
 
       // Right-flank sealed sterilization trays (reflecting each seal in the folio)
       this._drawSterilizationTrays(ctx, px + pw - 78, py + 216, autoclave);
@@ -921,43 +974,74 @@
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      // Bottom-center engraved brass operating status nameplate
-      const plateW = 310;
-      const plateH = 26;
+      // Bottom-center engraved brass operating status nameplate with real-time PSI band bar
+      const plateW = 390;
+      const plateH = 34;
       const plateX = Math.round(px + (pw - plateW) * 0.5);
-      const plateY = py + ph - 16;
+      const plateY = py + ph - 20;
+      const psiVal = autoclave.pressurePsi !== undefined ? autoclave.pressurePsi : autoclave.pressure * 22;
+      const band = autoclave.band || (psiVal > 17 ? "high" : psiVal >= 11 ? "safe" : "low");
+      const warnPulse = band === "high" && !this.reducedMotion ? 0.5 + 0.5 * Math.sin(animTime * 14) : 1;
+
       const plateGrad = ctx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
-      plateGrad.addColorStop(0, "#4a331d");
-      plateGrad.addColorStop(1, "#2a1b0e");
+      plateGrad.addColorStop(0, band === "high" ? "#5c2019" : "#4a331d");
+      plateGrad.addColorStop(1, band === "high" ? "#38120d" : "#2a1b0e");
       ctx.fillStyle = plateGrad;
       this._roundRect(ctx, plateX, plateY, plateW, plateH, 5);
       ctx.fill();
-      ctx.strokeStyle = autoclave.statusCode === "sterilized" ? "#8ce0a3" : "#d9a955";
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle =
+        band === "high"
+          ? `rgba(255, 118, 92, ${(0.55 + warnPulse * 0.45).toFixed(3)})`
+          : autoclave.statusCode === "sterilized" || band === "safe"
+            ? "#8ce0a3"
+            : "#d9a955";
+      ctx.lineWidth = band === "high" ? 2 : 1.4;
       ctx.stroke();
 
       // Status indicator lamp
       const lampColor =
-        autoclave.statusCode === "sterilized"
-          ? "#72e092"
-          : autoclave.statusCode === "active" || autoclave.statusCode === "pressurizing"
-            ? "#f5c25b"
-            : "#9c7d5c";
+        band === "high"
+          ? "#ff6b57"
+          : autoclave.statusCode === "sterilized" || band === "safe"
+            ? "#72e092"
+            : autoclave.statusCode === "active" || autoclave.statusCode === "pressurizing"
+              ? "#f5c25b"
+              : "#9c7d5c";
       ctx.fillStyle = lampColor;
       ctx.beginPath();
-      ctx.arc(plateX + 16, plateY + plateH * 0.5, 4.2, 0, Math.PI * 2);
+      ctx.arc(plateX + 16, plateY + plateH * 0.5, 4.4, 0, Math.PI * 2);
       ctx.fill();
 
-      const psi = Math.round(autoclave.pressure * 15);
-      ctx.fillStyle = "#fae7bf";
-      ctx.font = `700 11px ${CONFIG.FONTS.display}`;
-      ctx.textAlign = "center";
+      // Operating status & exact real-time PSI reading
+      ctx.fillStyle = band === "high" ? "#ffd2c9" : "#fae7bf";
+      ctx.font = `700 10.5px ${CONFIG.FONTS.display}`;
+      ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(
-        `AUTOCLAVE: ${autoclave.statusLabel} · ${psi} PSI`,
-        plateX + plateW * 0.5 + 6,
-        plateY + plateH * 0.5 + 0.5
-      );
+      const bandText =
+        band === "high" ? "⚠ OVERPRESSURE" : band === "safe" ? "SAFE BAND" : autoclave.statusLabel.toUpperCase();
+      ctx.fillText(`${bandText} · ${psiVal.toFixed(1)} PSI`, plateX + 28, plateY + 11.5);
+
+      // Compact operating band bar (0–22 PSI; safe band 11–17 PSI highlighted green)
+      const barX = plateX + 28;
+      const barY = plateY + 21;
+      const barW = plateW - 44;
+      const barH = 6;
+      ctx.fillStyle = "rgba(255, 240, 210, 0.16)";
+      this._roundRect(ctx, barX, barY, barW, barH, 3);
+      ctx.fill();
+
+      // Safe zone (11..17 PSI)
+      ctx.fillStyle = "rgba(114, 224, 146, 0.58)";
+      ctx.fillRect(barX + (11 / 22) * barW, barY, (6 / 22) * barW, barH);
+
+      // Danger zone (17..22 PSI)
+      ctx.fillStyle = "rgba(235, 92, 72, 0.6)";
+      ctx.fillRect(barX + (17 / 22) * barW, barY, (5 / 22) * barW, barH);
+
+      // Current pressure pointer
+      const ptrX = barX + Math.max(0, Math.min(1, psiVal / 22)) * barW;
+      ctx.fillStyle = "#fff8e8";
+      ctx.fillRect(ptrX - 1.5, barY - 2, 3, barH + 4);
 
       ctx.restore();
     }
@@ -974,16 +1058,65 @@
       ctx.strokeRect(x, y, w, h);
     }
 
-    _drawSteamValve(ctx, cx, cy, r, angle) {
+    _drawSteamValve(ctx, cx, cy, r, angle, opts) {
+      const o = opts || {};
+      const isOpen = Boolean(o.open);
+      const flash = Math.max(0, Math.min(1, o.flash || 0));
+      const hovered = Boolean(o.hovered);
+      const animTime = o.animTime || 0;
+
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(angle);
 
+      // Activation steam puff & pulse ring feedback
+      if (flash > 0.02) {
+        const ringR = r + 6 + (1 - flash) * 18;
+        ctx.strokeStyle = isOpen
+          ? `rgba(124, 228, 152, ${(flash * 0.85).toFixed(3)})`
+          : `rgba(244, 202, 112, ${(flash * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 3 * flash + 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Short burst of steam radiating sideways
+        for (let i = 0; i < 4; i += 1) {
+          const a = -0.6 + i * 0.4 + (1 - flash) * 0.25;
+          const dist = r + (1 - flash) * 24;
+          ctx.fillStyle = `rgba(248, 240, 220, ${(flash * 0.45).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * dist * -1, Math.sin(a) * dist, 3.5 + (1 - flash) * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (hovered) {
+        ctx.strokeStyle = "rgba(241, 207, 122, 0.85)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Continuous subtle steam jet while valve is OPEN
+      if (isOpen) {
+        for (let i = 0; i < 3; i += 1) {
+          const t = (animTime * 0.9 + i * 0.33) % 1;
+          ctx.fillStyle = `rgba(244, 232, 206, ${(Math.sin(t * Math.PI) * 0.28).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(-r - 2 - t * 18, Math.sin(t * 7 + i) * 4, 3 + t * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Rotating handwheel
+      ctx.save();
+      ctx.rotate(angle);
       ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
       ctx.shadowBlur = 8;
 
-      // Crossbar spokes
-      ctx.strokeStyle = "#8a2b20";
+      const wheelColor = isOpen ? "#3f8d53" : "#a63626";
+      const spokeColor = isOpen ? "#2d6b3e" : "#8a2b20";
+
+      ctx.strokeStyle = spokeColor;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(-r + 3, 0);
@@ -992,28 +1125,43 @@
       ctx.lineTo(0, r - 3);
       ctx.stroke();
 
-      // Outer red-enamel handwheel rim
-      ctx.strokeStyle = "#a63626";
+      ctx.strokeStyle = wheelColor;
       ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = "#f0c975";
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = isOpen ? "#b8f2c8" : "#f0c975";
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
       ctx.stroke();
 
       // Center brass hub nut
-      ctx.fillStyle = "#d9a955";
+      ctx.fillStyle = flash > 0.2 ? "#fff0be" : "#d9a955";
       ctx.beginPath();
       ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "#4d3316";
       ctx.lineWidth = 1.2;
       ctx.stroke();
+      ctx.restore();
+
+      // Keycap badge & OPEN/SHUT indicator below valve
+      if (o.keyLabel) {
+        ctx.fillStyle = isOpen ? "#234f30" : "#3a2515";
+        this._roundRect(ctx, -16, r + 4, 32, 13, 3);
+        ctx.fill();
+        ctx.strokeStyle = isOpen ? "#8ce0a3" : "#d9a955";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#fae7bf";
+        ctx.font = `700 8px ${CONFIG.FONTS.display}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`[${o.keyLabel}]`, 0, r + 10.5);
+      }
 
       ctx.restore();
     }

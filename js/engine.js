@@ -69,6 +69,23 @@
       osc.stop(now + 0.07);
     }
 
+    playValve(isOpen) {
+      const ctx = this._ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(isOpen ? 190 : 130, now);
+      osc.frequency.exponentialRampToValueAtTime(isOpen ? 95 : 70, now + 0.14);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
     playSolved() {
       const ctx = this._ensureContext();
       if (!ctx) return;
@@ -107,8 +124,13 @@
       this.folioTime = 0;
       this.elapsed = 0;
       this.solveGlow = 0;
-      this.autoclavePressure = 0;
+      this.autoclavePressure = 0; // Normalized 0..1 (maps to 0..22 PSI)
+      this.pressurePsi = 0;
       this.valveAngle = 0;
+      this.valves = [
+        { open: false, angle: 0, targetAngle: 0, flash: 0 },
+        { open: false, angle: 0, targetAngle: 0, flash: 0 },
+      ];
 
       this.rafId = null;
       this.lastTimestamp = 0;
@@ -167,6 +189,10 @@
       this.folioTime = 0;
       this.solveGlow = 0;
       this.renderer.hoveredIndex = -1;
+
+      // Reset chamber pressure smoothly on new folio load
+      this.pressurePsi = 0;
+      this.autoclavePressure = 0;
 
       this.status = Puzzles.evaluateFolio(this.folio);
       this._syncHud();
@@ -256,16 +282,62 @@
       const glowTarget = this.status.solved ? 1 : 0;
       this.solveGlow += (glowTarget - this.solveGlow) * (1 - Math.exp(-4 * dt));
 
-      // Smooth autoclave pressure & steam valve rotation
-      const targetPressure = this._computeTargetPressure();
-      this.autoclavePressure += (targetPressure - this.autoclavePressure) * (1 - Math.exp(-5 * dt));
+      // Cycle-driven pressure control physics (safe band: 11–17 PSI, max: 22 PSI)
+      if (this.gameState === STATE.PLAYING) {
+        const feedOpen = this.valves[0].open;
+        const ventOpen = this.valves[1].open;
+        let rate = 0;
+
+        if (this.status.solved) {
+          rate = (15.0 - this.pressurePsi) * 2.2;
+        } else {
+          // Natural ambient boiler heat drift proportional to connected seals
+          const sealHeat = 0.35 + (this.status.totalSeals > 0 ? (this.status.litSeals / this.status.totalSeals) * 0.95 : 0);
+          rate += sealHeat;
+          if (feedOpen) rate += 3.4;
+          if (ventOpen) rate -= 3.8;
+          // Gentle cycle oscillation to keep pressure control active
+          rate += Math.sin(this.elapsed * 0.85) * 0.45;
+        }
+
+        this.pressurePsi = Math.max(0, Math.min(22, this.pressurePsi + rate * dt));
+        this.autoclavePressure = this.pressurePsi / 22;
+        this._updatePressureDisplay();
+      } else if (this.status.solved) {
+        this.pressurePsi += (15.0 - this.pressurePsi) * (1 - Math.exp(-3 * dt));
+        this.autoclavePressure = this.pressurePsi / 22;
+      }
+
       if (this.gameState === STATE.PLAYING && this.autoclavePressure > 0.08) {
         this.valveAngle += dt * (0.4 + this.autoclavePressure * 1.1);
       }
+
+      // Smooth individual steam valve wheel turns & activation flash decay
+      const valveLerp = 1 - Math.exp(-12 * dt);
+      for (let i = 0; i < this.valves.length; i += 1) {
+        const v = this.valves[i];
+        v.angle += (v.targetAngle - v.angle) * valveLerp;
+        if (v.open && this.gameState === STATE.PLAYING) {
+          v.targetAngle += dt * (i === 0 ? 1.4 : -1.2);
+        }
+        v.flash = Math.max(0, v.flash - dt * 2.1);
+      }
+    }
+
+    toggleValve(index) {
+      if (this.gameState !== STATE.PLAYING) return;
+      const v = this.valves[index];
+      if (!v) return;
+      v.open = !v.open;
+      v.targetAngle += v.open ? Math.PI * 0.75 : -Math.PI * 0.75;
+      v.flash = 1;
+      this.sound.playValve(v.open);
+      this._syncHud();
     }
 
     render() {
       const info = this._getAutoclaveStatus();
+      const band = this._getPressureBand();
       this.renderer.render({
         folio: this.folio,
         elapsed: this.elapsed,
@@ -275,19 +347,29 @@
           statusCode: info.code,
           statusLabel: info.label,
           pressure: this.autoclavePressure,
+          pressurePsi: this.pressurePsi,
+          band,
           litSeals: this.status.litSeals,
           totalSeals: this.status.totalSeals,
           valveAngle: this.valveAngle,
+          valves: this.valves,
         },
       });
     }
 
-    _computeTargetPressure() {
-      if (this.status.solved) return 1;
-      const sealRatio =
-        this.status.totalSeals > 0 ? this.status.litSeals / this.status.totalSeals : 0;
-      if (this.moves === 0 && sealRatio === 0) return 0;
-      return Math.min(0.92, 0.16 + sealRatio * 0.68 + Math.min(0.18, this.moves * 0.03));
+    _getPressureBand() {
+      if (this.pressurePsi > 17) return "high";
+      if (this.pressurePsi >= 11) return "safe";
+      return "low";
+    }
+
+    _updatePressureDisplay() {
+      if (!this.dom.pressure) return;
+      const band = this._getPressureBand();
+      const warning = band === "high" ? " !" : "";
+      this.dom.pressure.textContent = `${this.pressurePsi.toFixed(1)} PSI${warning}`;
+      const pill = this.dom.pressure.closest(".stat-pill--pressure");
+      if (pill) pill.dataset.band = this.pressurePsi > 0.2 ? band : "idle";
     }
 
     _getAutoclaveStatus() {
@@ -297,8 +379,14 @@
       if (this.gameState === STATE.PAUSED) {
         return { code: "paused", label: "Hold · Paused", short: "Paused" };
       }
+      if (this.pressurePsi > 17 && this.gameState === STATE.PLAYING) {
+        return { code: "overpressure", label: "Overpressure!", short: "High PSI" };
+      }
       if (this.status.litSeals > 0) {
         return { code: "active", label: "Steam Flowing", short: "Active" };
+      }
+      if (this.pressurePsi >= 11 && this.gameState === STATE.PLAYING) {
+        return { code: "active", label: "In Safe Band", short: "Safe Band" };
       }
       if (this.moves > 0 && this.gameState === STATE.PLAYING) {
         return { code: "pressurizing", label: "Pressurizing", short: "Pressurizing" };
@@ -315,6 +403,10 @@
       this.moves += 1;
       this.sound.playTurn();
 
+      // Reset chamber pressure smoothly on new folio load
+      this.pressurePsi = 0;
+      this.autoclavePressure = 0;
+
       this.status = Puzzles.evaluateFolio(this.folio);
       this._syncHud();
 
@@ -328,7 +420,15 @@
     _handlePointerMove(pt) {
       if (this.gameState !== STATE.PLAYING) {
         this.renderer.hoveredIndex = -1;
+        this.renderer.hoveredValveIndex = -1;
         this.dom.canvas.style.cursor = "default";
+        return;
+      }
+      const valveIdx = this.renderer.hitTestValve(this.folio, pt.x, pt.y);
+      this.renderer.hoveredValveIndex = valveIdx;
+      if (valveIdx >= 0) {
+        this.renderer.hoveredIndex = -1;
+        this.dom.canvas.style.cursor = "pointer";
         return;
       }
       const idx = this.renderer.hitTestTile(this.folio, pt.x, pt.y);
@@ -340,6 +440,11 @@
 
     _handlePointerDown(pt) {
       if (this.gameState !== STATE.PLAYING) return;
+      const valveIdx = this.renderer.hitTestValve(this.folio, pt.x, pt.y);
+      if (valveIdx >= 0) {
+        this.toggleValve(valveIdx);
+        return;
+      }
       const idx = this.renderer.hitTestTile(this.folio, pt.x, pt.y);
       if (idx >= 0) {
         this.rotateTile(idx);
@@ -347,6 +452,14 @@
     }
 
     _handleKeyDown(key, event) {
+      if (key === "1" || key === "q") {
+        this.toggleValve(0);
+        return;
+      }
+      if (key === "2" || key === "e") {
+        this.toggleValve(1);
+        return;
+      }
       if (key === "d") {
         this.renderer.showDebugGrid = !this.renderer.showDebugGrid;
         return;

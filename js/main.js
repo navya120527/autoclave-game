@@ -12,6 +12,7 @@
       moves: document.getElementById("stat-moves"),
       timer: document.getElementById("stat-timer"),
       seals: document.getElementById("stat-seals"),
+      pressure: document.getElementById("stat-pressure"),
       autoclaveStatus: document.getElementById("stat-autoclave"),
       inscription: document.getElementById("footer-inscription"),
 
