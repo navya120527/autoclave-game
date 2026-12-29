@@ -213,6 +213,11 @@
       this.inkLevel = 100;
       this.laneAProgress = 0;
       this.laneBProgress = 0;
+      // Tighter default cycle timing on Level 2+ (Folio II, III, IV)
+      if (this.folioIndex >= 2) {
+        this.cycleDuration = 5;
+        if (this.dom.selectCycleDuration) this.dom.selectCycleDuration.value = "5";
+      }
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -286,10 +291,20 @@
         this._updateTimerDisplay();
         this._updateTutorialHint();
 
-        // Marginalia ink slowly fades over time while active
-        if (!this.status.solved) {
-          this.inkLevel = Math.max(8, this.inkLevel - 1.4 * dt);
+        // Marginalia ink progressively fades (faster on Level 2+ for tighter timing)
+        if (!this.status.solved && !this.cycleComplete) {
+          const fadeRate = this.folioIndex >= 2 ? 2.6 : 1.4;
+          this.inkLevel = Math.max(0, this.inkLevel - fadeRate * dt);
           this._syncInkDisplay();
+
+          if (this.inkLevel <= 0 && this.folioIndex >= 2) {
+            this.cycleRunning = false;
+            this.setState(STATE.PAUSED);
+            if (this.dom.inscription) {
+              this.dom.inscription.textContent =
+                "✗ Ink depleted before sterilization! Press [R] or Reset Folio to retry.";
+            }
+          }
         }
       }
 
@@ -485,6 +500,11 @@
       this.inkLevel = 100;
       this.laneAProgress = 0;
       this.laneBProgress = 0;
+      // Tighter default cycle timing on Level 2+ (Folio II, III, IV)
+      if (this.folioIndex >= 2) {
+        this.cycleDuration = 5;
+        if (this.dom.selectCycleDuration) this.dom.selectCycleDuration.value = "5";
+      }
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
