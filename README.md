@@ -8,7 +8,11 @@ A 2D HTML5 Canvas illuminated manuscript puzzle game built with plain **HTML**, 
 - **DPR-aware Canvas Initialization:** Scales cleanly across standard and high-DPI displays using a logical `1200 × 750` manuscript spread coordinate space.
 - **Responsive Screen Layout:** Adapts to desktop, tablet, compact landscape, and mobile viewports with `100dvh` framing, `ResizeObserver` updates, and safe-area padding.
 - **Illuminated Environment & Laboratory Desk:** Procedural oak/walnut table and calfskin vellum parchment textures, leather binding with brass clasps, illuminated borders, incidental scientific sketches, flickering candlelight, inkwell & quill, magnifying lens, and steaming alchemical flask.
-- **3 Playable Folios:** Rotate gilded ink passages to connect the **Rubric Source** to every **Wax Seal**.
+- **5 Playable Folios (`0`–`IV`):** Includes **Folio 0 (Tutorial Room)**, **Folio I (The First Margin)**, **Folio II (The Twin Seals)**, **Folio III (The Archive Cross)**, and **Folio IV (The Split Sanctum — 5×5 split lanes)**.
+- **Interactive Autoclave & Steam Valves:** Riveted brass chamber, copper pipes, live analog `PSI` dial gauge, **Feed Valve (`[1]` / `Q`)**, **Vent Valve (`[2]` / `E`)**, and cycle-driven pressure physics (**11–17 PSI** safe band).
+- **45° Optical Mirror Panels:** Rotate mirrors with `[3]`, `[4]` (`[5]`, `[6]` on Folio II+) or click/tap to align reflected beams with receiver prisms.
+- **Steam Cycles, Dual Lanes & Sealed Trays:** 4-stage cycle (`Pre-Heat → Purge → Sterilize → Dry`) with timing controls (`5s` / `10s` / `15s`), **Lane A & Lane B** progress meters, and live tray status badges (`SEALED → CYCLING → STERILE ✓`).
+- **Fading Marginalia Ink & Failure Conditions:** Progressive ink decay (re-ink with `[I]`), overpressure/ink-depletion failure screen (**Folio Compromised**), pause menu, instant restart (`[R]`), and victory screen (**Folio Illuminated**).
 
 ## Project Structure
 
