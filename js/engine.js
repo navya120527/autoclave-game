@@ -208,6 +208,7 @@
       this.cycleRunning = false;
       this.cycleComplete = false;
       this.traySterilized = false;
+      this.inkLevel = 100;
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -279,6 +280,13 @@
       if (this.gameState === STATE.PLAYING) {
         this.folioTime += dt;
         this._updateTimerDisplay();
+        this._updateTutorialHint();
+
+        // Marginalia ink slowly fades over time while active
+        if (!this.status.solved) {
+          this.inkLevel = Math.max(8, this.inkLevel - 1.4 * dt);
+          this._syncInkDisplay();
+        }
       }
 
       // Smoothly interpolate each tile's rotation angle toward target rot
@@ -402,6 +410,7 @@
           valves: this.valves,
         },
         mirrors: this.mirrors,
+        inkLevel: this.inkLevel,
       });
     }
 
@@ -459,6 +468,7 @@
       this.cycleRunning = false;
       this.cycleComplete = false;
       this.traySterilized = false;
+      this.inkLevel = 100;
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -520,6 +530,12 @@
     }
 
     _handleKeyDown(key, event) {
+      if (key === "i" && this.gameState === STATE.PLAYING) {
+        this.inkLevel = 100;
+        this.sound.playPageFlip();
+        this._syncInkDisplay();
+        return;
+      }
       if (key === "c") {
         this.toggleCycle();
         return;
@@ -817,6 +833,48 @@
         const idx = Number(tab.dataset.folioIndex);
         tab.classList.toggle("is-active", idx === this.folioIndex);
       });
+    }
+
+    _syncInkDisplay() {
+      if (!this.dom.ink) return;
+      const pct = Math.round(this.inkLevel);
+      const warn = pct < 25 ? " !" : "";
+      this.dom.ink.textContent = `${pct}%${warn}`;
+      const pill = this.dom.ink.closest(".stat-pill--ink");
+      if (pill) {
+        pill.dataset.ink = pct < 25 ? "critical" : pct < 55 ? "fading" : "fresh";
+      }
+    }
+
+    _updateTutorialHint() {
+      if (!this.dom.inscription || !this.folio) return;
+      if (this.folio.id !== "folio-0-tutorial") return;
+
+      const mirror1Aligned = this.mirrors[0] && this.mirrors[0].step % 4 === 1;
+      const inSafeBand = this.pressurePsi >= 11 && this.pressurePsi <= 17;
+
+      if (this.status.solved && (this.cycleComplete || this.traySterilized)) {
+        this.dom.inscription.textContent =
+          "✓ Tutorial Complete! All valves, mirrors, and sterilization seals are mastered.";
+      } else if (!this.status.solved) {
+        this.dom.inscription.textContent =
+          "Hint 1/4: Click the top-right brass corner tile to connect the Rubric Source to the Wax Seal.";
+      } else if (this.pressurePsi > 17) {
+        this.dom.inscription.textContent =
+          "⚠ Overpressure! Press [2] or click the Vent Valve to bleed pressure back into 11–17 PSI.";
+      } else if (!inSafeBand) {
+        this.dom.inscription.textContent =
+          "Hint 2/4: Press [1] or click the Feed Valve to raise pressure into the green 11–17 PSI safe band.";
+      } else if (!mirror1Aligned) {
+        this.dom.inscription.textContent =
+          "Hint 3/4: Press [3] or click Mirror I to rotate it 45° until the reflected beam turns green.";
+      } else if (!this.cycleRunning && !this.cycleComplete) {
+        this.dom.inscription.textContent =
+          "Hint 4/4: Press [C] or click Start Cycle to run the steam sequence and sterilize the sealed tray.";
+      } else {
+        this.dom.inscription.textContent =
+          "Steam cycle running — keep pressure inside 11–17 PSI using valves [1] and [2]!";
+      }
     }
 
     _updateTimerDisplay() {

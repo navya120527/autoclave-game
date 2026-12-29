@@ -273,8 +273,39 @@
       this._drawBookSpread(ctx, animTime);
       this._drawIlluminatedBorders(ctx);
 
-      // 3. Incidental historical & alchemical illustrations in the margins
+      // 3. Incidental historical & alchemical illustrations in the margins (fade with inkLevel)
+      const inkRatio = Math.max(0.18, Math.min(1, (state.inkLevel !== undefined ? state.inkLevel : 100) / 100));
+      ctx.save();
+      ctx.globalAlpha = inkRatio;
       this._drawMarginIllustrations(ctx, folio);
+      ctx.restore();
+
+      // Visual warning banner when marginalia ink begins fading
+      if (state.inkLevel !== undefined && state.inkLevel < 55) {
+        const critical = state.inkLevel < 25;
+        const pulse = this.reducedMotion ? 1 : 0.65 + 0.35 * Math.sin(animTime * (critical ? 10 : 5));
+        ctx.save();
+        ctx.fillStyle = critical
+          ? `rgba(116, 26, 18, ${(0.88 * pulse).toFixed(3)})`
+          : `rgba(92, 62, 24, ${(0.8 * pulse).toFixed(3)})`;
+        this._roundRect(ctx, 434, 52, 332, 24, 4);
+        ctx.fill();
+        ctx.strokeStyle = critical ? "#ff9d8f" : "#f1cf7a";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = "#fff5dc";
+        ctx.font = `700 10.5px ${CONFIG.FONTS.display}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(
+          critical
+            ? `⚠ CRITICAL: INK FADING (${Math.round(state.inkLevel)}%) · PRESS [I]`
+            : `⚠ MARGINALIA INK FADING (${Math.round(state.inkLevel)}%) · PRESS [I]`,
+          600,
+          64.5
+        );
+        ctx.restore();
+      }
 
       // 4. Left manuscript column text & legend
       this._drawMarginColumn(ctx, folio, gameState);

@@ -203,6 +203,24 @@ body {
   color: #f6c970;
 }
 
+.stat-pill--ink[data-ink="fading"] {
+  border-color: rgba(235, 178, 72, 0.65);
+  background: rgba(66, 44, 18, 0.72);
+}
+
+.stat-pill--ink[data-ink="fading"] .stat-value {
+  color: #ffd37a;
+}
+
+.stat-pill--ink[data-ink="critical"] {
+  border-color: rgba(235, 92, 72, 0.78);
+  background: rgba(84, 22, 16, 0.8);
+}
+
+.stat-pill--ink[data-ink="critical"] .stat-value {
+  color: #ffaaa0;
+}
+
 .stat-pill--status .stat-value {
   font-size: 0.78rem;
   letter-spacing: 0.06em;
@@ -940,6 +958,24 @@ body {
 
 .stat-pill--pressure[data-band="low"] .stat-value {
   color: #f6c970;
+}
+
+.stat-pill--ink[data-ink="fading"] {
+  border-color: rgba(235, 178, 72, 0.65);
+  background: rgba(66, 44, 18, 0.72);
+}
+
+.stat-pill--ink[data-ink="fading"] .stat-value {
+  color: #ffd37a;
+}
+
+.stat-pill--ink[data-ink="critical"] {
+  border-color: rgba(235, 92, 72, 0.78);
+  background: rgba(84, 22, 16, 0.8);
+}
+
+.stat-pill--ink[data-ink="critical"] .stat-value {
+  color: #ffaaa0;
 }
 
 .stat-pill--status .stat-value {

@@ -13,6 +13,7 @@
       timer: document.getElementById("stat-timer"),
       seals: document.getElementById("stat-seals"),
       pressure: document.getElementById("stat-pressure"),
+      ink: document.getElementById("stat-ink"),
       autoclaveStatus: document.getElementById("stat-autoclave"),
       cycleProgressFill: document.getElementById("cycle-progress-fill"),
       btnCycleToggle: document.getElementById("btn-cycle-toggle"),
