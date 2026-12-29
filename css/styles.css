@@ -743,15 +743,117 @@ body {
   margin: 0 auto;
 }
 
-/* ---------- Footer ---------- */
+/* ---------- Footer & Steam Cycle Sequence ---------- */
 .footer-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 4px 6px 0;
-  font-size: 0.92rem;
-  color: rgba(235, 217, 180, 0.82);
+  gap: 10px 14px;
+  padding: 6px 10px 2px;
+  font-size: 0.9rem;
+  color: rgba(235, 217, 180, 0.86);
+}
+
+.cycle-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.cycle-stages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cycle-stage {
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(224, 184, 97, 0.25);
+  background: rgba(24, 16, 11, 0.65);
+  color: rgba(235, 217, 180, 0.6);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cycle-stage.is-active {
+  border-color: var(--gold-bright);
+  background: rgba(159, 51, 36, 0.65);
+  color: #fff3da;
+}
+
+.cycle-stage.is-done {
+  border-color: rgba(116, 198, 140, 0.55);
+  background: rgba(28, 66, 42, 0.72);
+  color: #b4f2c6;
+}
+
+.cycle-track {
+  width: 96px;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(224, 184, 97, 0.35);
+  background: rgba(14, 9, 6, 0.72);
+}
+
+.cycle-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold-bright));
+  transition: width 120ms linear;
+}
+
+.cycle-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cycle-btn {
+  padding: 4px 8px;
+  font-size: 0.64rem;
+}
+
+.cycle-duration-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  color: rgba(235, 217, 180, 0.78);
+}
+
+.cycle-select {
+  padding: 2px 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(224, 184, 97, 0.35);
+  background: rgba(34, 24, 17, 0.9);
+  color: var(--parchment-light);
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+}
+
+.cycle-status-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(224, 184, 97, 0.32);
+  background: rgba(34, 24, 17, 0.78);
+  color: rgba(235, 217, 180, 0.85);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cycle-status-badge.is-sterilized {
+  border-color: rgba(116, 198, 140, 0.6);
+  background: rgba(24, 58, 36, 0.85);
+  color: #a8f0bc;
 }
 
 .footer-inscription {

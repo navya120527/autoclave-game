@@ -135,6 +135,12 @@
         { step: 0, angle: 0, targetAngle: 0, flash: 0 },
         { step: 0, angle: 0, targetAngle: 0, flash: 0 },
       ];
+      this.cycleStages = ["Pre-Heat", "Purge", "Sterilize", "Dry"];
+      this.cycleStageIndex = 0;
+      this.cycleElapsed = 0;
+      this.cycleDuration = 10;
+      this.cycleRunning = false;
+      this.cycleComplete = false;
 
       this.rafId = null;
       this.lastTimestamp = 0;
@@ -194,9 +200,14 @@
       this.solveGlow = 0;
       this.renderer.hoveredIndex = -1;
 
-      // Reset chamber pressure smoothly on new folio load
+      // Reset chamber pressure & steam cycle on new folio load
       this.pressurePsi = 0;
       this.autoclavePressure = 0;
+      this.cycleStageIndex = 0;
+      this.cycleElapsed = 0;
+      this.cycleRunning = false;
+      this.cycleComplete = false;
+      this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
       this._syncHud();
@@ -307,6 +318,16 @@
         this.pressurePsi = Math.max(0, Math.min(22, this.pressurePsi + rate * dt));
         this.autoclavePressure = this.pressurePsi / 22;
         this._updatePressureDisplay();
+
+        // Advance active steam sterilization cycle timer
+        if (this.cycleRunning && !this.cycleComplete) {
+          this.cycleElapsed += dt;
+          if (this.cycleElapsed >= this.cycleDuration) {
+            this.advanceCycleStage();
+          } else {
+            this._syncCycleUi();
+          }
+        }
       } else if (this.status.solved) {
         this.pressurePsi += (15.0 - this.pressurePsi) * (1 - Math.exp(-3 * dt));
         this.autoclavePressure = this.pressurePsi / 22;
@@ -426,9 +447,14 @@
       this.moves += 1;
       this.sound.playTurn();
 
-      // Reset chamber pressure smoothly on new folio load
+      // Reset chamber pressure & steam cycle on new folio load
       this.pressurePsi = 0;
       this.autoclavePressure = 0;
+      this.cycleStageIndex = 0;
+      this.cycleElapsed = 0;
+      this.cycleRunning = false;
+      this.cycleComplete = false;
+      this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
       this._syncHud();
@@ -489,6 +515,10 @@
     }
 
     _handleKeyDown(key, event) {
+      if (key === "c") {
+        this.toggleCycle();
+        return;
+      }
       if (key === "3") {
         this.rotateMirror(0);
         return;
@@ -565,7 +595,85 @@
       }
     }
 
+    toggleCycle() {
+      if (this.cycleComplete) {
+        this.cycleStageIndex = 0;
+        this.cycleElapsed = 0;
+        this.cycleComplete = false;
+        this.cycleRunning = true;
+      } else {
+        this.cycleRunning = !this.cycleRunning;
+      }
+      this.sound.playValve(this.cycleRunning);
+      this._syncCycleUi();
+    }
+
+    advanceCycleStage() {
+      if (this.cycleComplete) return;
+      this.cycleElapsed = 0;
+      if (this.cycleStageIndex < this.cycleStages.length - 1) {
+        this.cycleStageIndex += 1;
+        this.sound.playPageFlip();
+      } else {
+        this.cycleComplete = true;
+        this.cycleRunning = false;
+        this.sound.playSolved();
+      }
+      this._syncCycleUi();
+    }
+
+    _syncCycleUi() {
+      if (this.dom.cycleStageEls) {
+        this.dom.cycleStageEls.forEach((el, idx) => {
+          const done = this.cycleComplete || idx < this.cycleStageIndex;
+          const active = !this.cycleComplete && idx === this.cycleStageIndex;
+          el.classList.toggle("is-done", done);
+          el.classList.toggle("is-active", active);
+        });
+      }
+      if (this.dom.cycleProgressFill) {
+        const pct = this.cycleComplete
+          ? 100
+          : Math.min(100, ((this.cycleStageIndex + this.cycleElapsed / this.cycleDuration) / this.cycleStages.length) * 100);
+        this.dom.cycleProgressFill.style.width = `${pct.toFixed(1)}%`;
+      }
+      if (this.dom.btnCycleToggle) {
+        this.dom.btnCycleToggle.textContent = this.cycleComplete
+          ? "Restart Cycle"
+          : this.cycleRunning
+            ? "Pause Cycle"
+            : "Start Cycle";
+      }
+      if (this.dom.cycleSterileStatus) {
+        this.dom.cycleSterileStatus.classList.toggle("is-sterilized", this.cycleComplete || this.status.solved);
+        if (this.cycleComplete || this.status.solved) {
+          this.dom.cycleSterileStatus.textContent = "Sterilized ✓";
+        } else if (this.cycleRunning) {
+          const rem = Math.max(0, Math.ceil(this.cycleDuration - this.cycleElapsed));
+          this.dom.cycleSterileStatus.textContent = `${this.cycleStages[this.cycleStageIndex]} · ${rem}s`;
+        } else {
+          this.dom.cycleSterileStatus.textContent = "Not Sterilized";
+        }
+      }
+    }
+
     _bindControls() {
+      if (this.dom.btnCycleToggle) {
+        this.dom.btnCycleToggle.addEventListener("click", () => this.toggleCycle());
+      }
+      if (this.dom.btnCycleNext) {
+        this.dom.btnCycleNext.addEventListener("click", () => this.advanceCycleStage());
+      }
+      if (this.dom.selectCycleDuration) {
+        this.dom.selectCycleDuration.addEventListener("change", () => {
+          const val = Number(this.dom.selectCycleDuration.value);
+          if (val > 0) {
+            this.cycleDuration = val;
+            this.cycleElapsed = Math.min(this.cycleElapsed, val);
+            this._syncCycleUi();
+          }
+        });
+      }
       // Main menu navigation
       this.dom.btnStart.addEventListener("click", () => {
         this.sound.playPageFlip();

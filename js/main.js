@@ -14,6 +14,12 @@
       seals: document.getElementById("stat-seals"),
       pressure: document.getElementById("stat-pressure"),
       autoclaveStatus: document.getElementById("stat-autoclave"),
+      cycleProgressFill: document.getElementById("cycle-progress-fill"),
+      btnCycleToggle: document.getElementById("btn-cycle-toggle"),
+      btnCycleNext: document.getElementById("btn-cycle-next"),
+      selectCycleDuration: document.getElementById("select-cycle-duration"),
+      cycleSterileStatus: document.getElementById("cycle-sterile-status"),
+      cycleStageEls: Array.from(document.querySelectorAll(".cycle-stage")),
       inscription: document.getElementById("footer-inscription"),
 
       // HUD buttons

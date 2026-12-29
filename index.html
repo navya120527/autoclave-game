@@ -257,6 +257,35 @@
 
     <!-- Footer Controls Strip -->
     <footer class="footer-bar">
+      <div class="cycle-panel" aria-label="Autoclave steam cycle controls">
+        <div class="cycle-stages" id="cycle-stages">
+          <span class="cycle-stage is-active" data-stage="0">Pre-Heat</span>
+          <span class="cycle-stage" data-stage="1">Purge</span>
+          <span class="cycle-stage" data-stage="2">Sterilize</span>
+          <span class="cycle-stage" data-stage="3">Dry</span>
+        </div>
+        <div class="cycle-track" aria-label="Cycle progress">
+          <div id="cycle-progress-fill" class="cycle-progress-fill"></div>
+        </div>
+        <div class="cycle-controls">
+          <button id="btn-cycle-toggle" class="ink-btn cycle-btn" type="button" title="Start or pause steam cycle (C)">
+            Start Cycle
+          </button>
+          <button id="btn-cycle-next" class="ink-btn cycle-btn" type="button" title="Advance to next steam cycle">
+            Next Stage
+          </button>
+          <label class="cycle-duration-label" title="Timing per cycle stage">
+            <span>Timing:</span>
+            <select id="select-cycle-duration" class="cycle-select">
+              <option value="5">5s</option>
+              <option value="10" selected>10s</option>
+              <option value="15">15s</option>
+            </select>
+          </label>
+          <span id="cycle-sterile-status" class="cycle-status-badge">Not Sterilized</span>
+        </div>
+      </div>
+
       <p id="footer-inscription" class="footer-inscription">
         Click or tap a parchment tile to turn it clockwise.
       </p>
