@@ -209,6 +209,8 @@
       this.cycleComplete = false;
       this.traySterilized = false;
       this.inkLevel = 100;
+      this.laneAProgress = 0;
+      this.laneBProgress = 0;
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -336,6 +338,16 @@
           } else {
             this._syncCycleUi();
           }
+        }
+
+        // Advance separate Lane A & Lane B targets while inside the 11–17 PSI safe band
+        const inSafe = this.pressurePsi >= 11 && this.pressurePsi <= 17;
+        if (inSafe || this.status.solved) {
+          const laneARate = this.status.solved ? 18 : 6.5;
+          const laneBRate = this.status.solved ? 18 : (this.status.litSeals > 0 ? 7.5 : 4.5);
+          this.laneAProgress = Math.min(100, this.laneAProgress + laneARate * dt);
+          this.laneBProgress = Math.min(100, this.laneBProgress + laneBRate * dt);
+          this._syncLaneUi();
         }
       } else if (this.status.solved) {
         this.pressurePsi += (15.0 - this.pressurePsi) * (1 - Math.exp(-3 * dt));
@@ -469,6 +481,8 @@
       this.cycleComplete = false;
       this.traySterilized = false;
       this.inkLevel = 100;
+      this.laneAProgress = 0;
+      this.laneBProgress = 0;
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -833,6 +847,15 @@
         const idx = Number(tab.dataset.folioIndex);
         tab.classList.toggle("is-active", idx === this.folioIndex);
       });
+    }
+
+    _syncLaneUi() {
+      const a = Math.round(this.laneAProgress);
+      const b = Math.round(this.laneBProgress);
+      if (this.dom.laneAFill) this.dom.laneAFill.style.width = `${a}%`;
+      if (this.dom.laneAPct) this.dom.laneAPct.textContent = `${a}%`;
+      if (this.dom.laneBFill) this.dom.laneBFill.style.width = `${b}%`;
+      if (this.dom.laneBPct) this.dom.laneBPct.textContent = `${b}%`;
     }
 
     _syncInkDisplay() {

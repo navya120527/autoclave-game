@@ -826,6 +826,43 @@ body {
   transition: width 120ms linear;
 }
 
+.lane-targets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lane-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  color: rgba(235, 217, 180, 0.85);
+}
+
+.lane-track {
+  width: 48px;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(224, 184, 97, 0.35);
+  background: rgba(14, 9, 6, 0.72);
+}
+
+.lane-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #4b9c63, #8ce0a3);
+  transition: width 120ms linear;
+}
+
+.lane-pct {
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-bright);
+}
+
 .cycle-controls {
   display: flex;
   align-items: center;

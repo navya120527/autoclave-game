@@ -271,6 +271,18 @@
         <div class="cycle-track" aria-label="Cycle progress">
           <div id="cycle-progress-fill" class="cycle-progress-fill"></div>
         </div>
+        <div class="lane-targets" aria-label="Dual lane sterilization targets">
+          <div class="lane-meter">
+            <span class="lane-label">Lane A</span>
+            <div class="lane-track"><div id="lane-a-fill" class="lane-fill"></div></div>
+            <span id="lane-a-pct" class="lane-pct">0%</span>
+          </div>
+          <div class="lane-meter">
+            <span class="lane-label">Lane B</span>
+            <div class="lane-track"><div id="lane-b-fill" class="lane-fill"></div></div>
+            <span id="lane-b-pct" class="lane-pct">0%</span>
+          </div>
+        </div>
         <div class="cycle-controls">
           <button id="btn-cycle-toggle" class="ink-btn cycle-btn" type="button" title="Start or pause steam cycle (C)">
             Start Cycle
