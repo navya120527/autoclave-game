@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="A 2D HTML5 Canvas manuscript-themed puzzle game with responsive layout." />
+  <title>Codex Autoclave — Manuscript Puzzle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="desk-ambient" aria-hidden="true"></div>
+
+  <div id="app-shell" class="app-shell">
+    <!-- Top Manuscript Ledger / HUD -->
+    <header class="hud-bar" aria-label="Game status and controls">
+      <div class="hud-brand">
+        <span class="hud-monogram" aria-hidden="true">❦</span>
+        <div class="hud-titles">
+          <h1 class="hud-title">Codex Autoclave</h1>
+          <p id="hud-folio-label" class="hud-subtitle">Folio I · The First Margin</p>
+        </div>
+      </div>
+
+      <div class="hud-stats" aria-live="polite">
+        <div class="stat-pill" title="Rotations made on this folio">
+          <span class="stat-label">Turns</span>
+          <span id="stat-moves" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill" title="Elapsed time on this folio">
+          <span class="stat-label">Time</span>
+          <span id="stat-timer" class="stat-value">00:00</span>
+        </div>
+        <div class="stat-pill stat-pill--seals" title="Illuminated wax seals connected">
+          <span class="stat-label">Seals</span>
+          <span id="stat-seals" class="stat-value">0 / 1</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-reset" class="ink-btn" type="button" title="Reset current folio (R)">
+          Reset
+        </button>
+        <button id="btn-sound" class="ink-btn" type="button" aria-pressed="true" title="Toggle sound (M)">
+          Sound: On
+        </button>
+        <button id="btn-pause" class="ink-btn" type="button" title="Pause menu (Esc / P)">
+          Pause
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Responsive Canvas Stage -->
+    <main id="game-stage" class="game-stage">
+      <div id="canvas-frame" class="canvas-frame">
+        <canvas
+          id="game-canvas"
+          role="img"
+          aria-label="Interactive illuminated manuscript puzzle board"
+          tabindex="0"
+        ></canvas>
+
+        <!-- Title Overlay -->
+        <section id="overlay-title" class="stage-overlay is-visible" aria-labelledby="title-heading">
+          <div class="folio-card">
+            <p class="folio-eyebrow">Illuminated Puzzle Ledger</p>
+            <h2 id="title-heading" class="folio-card-title">Codex Autoclave</h2>
+            <div class="folio-rule" aria-hidden="true"><span>✦</span></div>
+            <p class="folio-card-copy">
+              Rotate the gilded ink passages to carry rubric light from the
+              <strong>Drop Cap Source</strong> to every <strong>Wax Seal</strong> on the page.
+            </p>
+            <button id="btn-start" class="seal-btn" type="button">
+              Open Folio
+            </button>
+            <p class="folio-hint">Click or tap tiles · Press <kbd>R</kbd> to reset · <kbd>D</kbd> for layout grid</p>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="overlay-pause" class="stage-overlay" aria-labelledby="pause-heading" hidden>
+          <div class="folio-card folio-card--compact">
+            <p class="folio-eyebrow">Bookmark Placed</p>
+            <h2 id="pause-heading" class="folio-card-title">Paused</h2>
+            <div class="folio-rule" aria-hidden="true"><span>✦</span></div>
+            <div class="overlay-btn-row">
+              <button id="btn-resume" class="seal-btn" type="button">Resume</button>
+              <button id="btn-pause-reset" class="ink-btn ink-btn--large" type="button">Reset Folio</button>
+              <button id="btn-pause-title" class="ink-btn ink-btn--large" type="button">Title Page</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Folio Complete Overlay -->
+        <section id="overlay-solved" class="stage-overlay" aria-labelledby="solved-heading" hidden>
+          <div class="folio-card folio-card--compact">
+            <p class="folio-eyebrow">Seal Confirmed</p>
+            <h2 id="solved-heading" class="folio-card-title">Folio Illuminated</h2>
+            <div class="folio-rule" aria-hidden="true"><span>✦</span></div>
+            <p id="solved-summary" class="folio-card-copy">Completed in 0 turns and 00:00.</p>
+            <div class="overlay-btn-row">
+              <button id="btn-next-folio" class="seal-btn" type="button">Next Folio</button>
+              <button id="btn-replay-folio" class="ink-btn ink-btn--large" type="button">Replay</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer Controls Strip -->
+    <footer class="footer-bar">
+      <p id="footer-inscription" class="footer-inscription">
+        Click or tap a parchment tile to turn it clockwise.
+      </p>
+      <div class="footer-folios" aria-label="Select folio">
+        <button class="folio-tab is-active" data-folio-index="0" type="button">I</button>
+        <button class="folio-tab" data-folio-index="1" type="button">II</button>
+        <button class="folio-tab" data-folio-index="2" type="button">III</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Classic script load order works cleanly on both file:// and HTTP servers -->
+  <script src="js/config.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/puzzles.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
