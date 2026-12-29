@@ -1301,6 +1301,8 @@
       const trayW = 66;
       const trayH = 44;
       const gap = 12;
+      const allSterile = Boolean(autoclave.traySterilized || autoclave.cycleComplete);
+      const cycling = Boolean(autoclave.cycleRunning && !allSterile);
 
       ctx.save();
       ctx.font = `700 9px ${CONFIG.FONTS.display}`;
@@ -1310,18 +1312,30 @@
 
       for (let i = 0; i < count; i += 1) {
         const ty = startY + i * (trayH + gap);
-        const lit = i < autoclave.litSeals;
+        const lit = allSterile || i < autoclave.litSeals;
+
+        // Connecting brass conduit tube from the autoclave chamber edge to each sealed tray
+        ctx.strokeStyle = lit ? "#3b7a4b" : cycling ? "#d49a3a" : "#8f6b41";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 12, ty + trayH * 0.5);
+        ctx.lineTo(x, ty + trayH * 0.5);
+        ctx.stroke();
 
         // Tray housing
-        ctx.fillStyle = lit ? "#d9ead8" : "#e9d7b5";
+        ctx.fillStyle = lit ? "#d9ead8" : cycling ? "#f6e7c4" : "#e9d7b5";
         this._roundRect(ctx, x, ty, trayW, trayH, 4);
         ctx.fill();
-        ctx.strokeStyle = lit ? "#3b7a4b" : "#9c7442";
+        ctx.strokeStyle = lit ? "#3b7a4b" : cycling ? "#c98b2c" : "#9c7442";
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
         // Sealed tray slats
-        ctx.strokeStyle = lit ? "rgba(59, 122, 75, 0.45)" : "rgba(108, 82, 58, 0.28)";
+        ctx.strokeStyle = lit
+          ? "rgba(59, 122, 75, 0.45)"
+          : cycling
+            ? "rgba(201, 139, 44, 0.35)"
+            : "rgba(108, 82, 58, 0.28)";
         ctx.lineWidth = 1;
         for (let s = 10; s <= 24; s += 7) {
           ctx.beginPath();
@@ -1330,10 +1344,10 @@
           ctx.stroke();
         }
 
-        // Tiny wax/status seal label
-        ctx.fillStyle = lit ? "#275e36" : "#742116";
+        // Seal status badge
+        ctx.fillStyle = lit ? "#275e36" : cycling ? "#8a5a14" : "#742116";
         ctx.font = `700 8px ${CONFIG.FONTS.display}`;
-        ctx.fillText(lit ? "STERILE" : "SEALED", x + trayW * 0.5, ty + trayH - 8);
+        ctx.fillText(lit ? "STERILE ✓" : cycling ? "CYCLING" : "SEALED", x + trayW * 0.5, ty + trayH - 8);
       }
       ctx.restore();
     }

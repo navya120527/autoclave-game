@@ -207,6 +207,7 @@
       this.cycleElapsed = 0;
       this.cycleRunning = false;
       this.cycleComplete = false;
+      this.traySterilized = false;
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -394,6 +395,9 @@
           band,
           litSeals: this.status.litSeals,
           totalSeals: this.status.totalSeals,
+          cycleRunning: this.cycleRunning,
+          cycleComplete: this.cycleComplete,
+          traySterilized: this.traySterilized || this.status.solved,
           valveAngle: this.valveAngle,
           valves: this.valves,
         },
@@ -454,6 +458,7 @@
       this.cycleElapsed = 0;
       this.cycleRunning = false;
       this.cycleComplete = false;
+      this.traySterilized = false;
       this._syncCycleUi();
 
       this.status = Puzzles.evaluateFolio(this.folio);
@@ -617,7 +622,9 @@
       } else {
         this.cycleComplete = true;
         this.cycleRunning = false;
+        this.traySterilized = true;
         this.sound.playSolved();
+        this._syncHud();
       }
       this._syncCycleUi();
     }
@@ -645,14 +652,15 @@
             : "Start Cycle";
       }
       if (this.dom.cycleSterileStatus) {
-        this.dom.cycleSterileStatus.classList.toggle("is-sterilized", this.cycleComplete || this.status.solved);
-        if (this.cycleComplete || this.status.solved) {
-          this.dom.cycleSterileStatus.textContent = "Sterilized ✓";
+        const sterilized = this.cycleComplete || this.traySterilized || this.status.solved;
+        this.dom.cycleSterileStatus.classList.toggle("is-sterilized", sterilized);
+        if (sterilized) {
+          this.dom.cycleSterileStatus.textContent = "All Trays Sterilized ✓";
         } else if (this.cycleRunning) {
           const rem = Math.max(0, Math.ceil(this.cycleDuration - this.cycleElapsed));
-          this.dom.cycleSterileStatus.textContent = `${this.cycleStages[this.cycleStageIndex]} · ${rem}s`;
+          this.dom.cycleSterileStatus.textContent = `Sterilizing · ${this.cycleStages[this.cycleStageIndex]} ${rem}s`;
         } else {
-          this.dom.cycleSterileStatus.textContent = "Not Sterilized";
+          this.dom.cycleSterileStatus.textContent = "Trays Sealed";
         }
       }
     }
