@@ -440,6 +440,15 @@
         },
         mirrors: this.mirrors,
         inkLevel: this.inkLevel,
+        cycleInfo: {
+          stageName: this.cycleStages[this.cycleStageIndex],
+          stageIndex: this.cycleStageIndex,
+          stageCount: this.cycleStages.length,
+          running: this.cycleRunning,
+          complete: this.cycleComplete,
+          remainingSec: Math.max(0, Math.ceil((this.cycleStages.length - this.cycleStageIndex - 1) * this.cycleDuration + Math.max(0, this.cycleDuration - this.cycleElapsed))),
+          inkRate: this.folioIndex >= 2 ? 2.6 : 1.4,
+        },
       });
     }
 

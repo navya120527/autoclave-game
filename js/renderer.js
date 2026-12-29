@@ -329,6 +329,7 @@
       this._drawBoardFrame(ctx, folio, solveGlow, autoclave, animTime);
       this._drawTiles(ctx, folio, animTime, solveGlow);
       this._drawMirrorPanels(ctx, folio, state.mirrors || [], animTime);
+      this._drawTelemetryCard(ctx, folio, autoclave, state.mirrors || [], state.inkLevel, state.cycleInfo);
 
       // 6. Historical laboratory props resting around the manuscript edges
       this._drawDeskProps(ctx, animTime, flicker);
@@ -1213,6 +1214,93 @@
 
         ctx.restore();
       }
+    }
+
+    _drawTelemetryCard(ctx, folio, autoclave, mirrorStates, inkLevel, cycleInfo) {
+      const x = 96;
+      const y = 398;
+      const w = 186;
+      const h = 232;
+
+      const psi = autoclave.pressurePsi !== undefined ? autoclave.pressurePsi : autoclave.pressure * 22;
+      const ink = inkLevel !== undefined ? inkLevel : 100;
+      const defs = this.getMirrorControls(folio);
+      let alignedCount = 0;
+      for (let i = 0; i < defs.length; i += 1) {
+        const st = mirrorStates[i];
+        if (st && st.step % 4 === defs[i].alignedStep) alignedCount += 1;
+      }
+      const inkRate = cycleInfo && cycleInfo.inkRate ? cycleInfo.inkRate : 1.4;
+      const inkTimeLeft = Math.max(0, Math.ceil(ink / inkRate));
+      const cyclePct = cycleInfo
+        ? cycleInfo.complete
+          ? 1
+          : (cycleInfo.stageIndex + 0.5) / Math.max(1, cycleInfo.stageCount)
+        : 0;
+      const traysDone = autoclave.traySterilized || autoclave.cycleComplete ? autoclave.totalSeals : autoclave.litSeals;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(44, 30, 18, 0.88)";
+      this._roundRect(ctx, x, y, w, h, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#c9963f";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fae7bf";
+      ctx.font = `700 9.5px ${CONFIG.FONTS.display}`;
+      ctx.textAlign = "left";
+      ctx.fillText("STATUS & OBJECTIVES", x + 10, y + 17);
+
+      const drawBar = (label, valueText, ratio, barColor, ry) => {
+        ctx.fillStyle = "#e8d5b0";
+        ctx.font = `600 9px ${CONFIG.FONTS.display}`;
+        ctx.textAlign = "left";
+        ctx.fillText(label, x + 10, ry);
+        ctx.textAlign = "right";
+        ctx.fillText(valueText, x + w - 10, ry);
+
+        ctx.fillStyle = "rgba(255,240,210,0.16)";
+        this._roundRect(ctx, x + 10, ry + 5, w - 20, 6, 3);
+        ctx.fill();
+        ctx.fillStyle = barColor;
+        this._roundRect(ctx, x + 10, ry + 5, (w - 20) * Math.max(0, Math.min(1, ratio)), 6, 3);
+        ctx.fill();
+      };
+
+      const pColor = psi > 17 ? "#ff6b57" : psi >= 11 ? "#72e092" : "#f5c25b";
+      drawBar("PRESSURE", `${psi.toFixed(1)} PSI`, psi / 22, pColor, y + 38);
+
+      const inkColor = ink < 25 ? "#ff6b57" : ink < 55 ? "#f5c25b" : "#8ce0a3";
+      drawBar("INK LEVEL", `${Math.round(ink)}%`, ink / 100, inkColor, y + 66);
+
+      const cLabel = cycleInfo ? (cycleInfo.complete ? "DONE" : cycleInfo.stageName.toUpperCase()) : "READY";
+      drawBar("CYCLE", cLabel, cyclePct, "#e0b861", y + 94);
+
+      drawBar("TRAYS", `${traysDone}/${autoclave.totalSeals} STERILE`, autoclave.totalSeals ? traysDone / autoclave.totalSeals : 0, "#72e092", y + 122);
+
+      // Mirror alignment & remaining time line
+      ctx.fillStyle = alignedCount === defs.length ? "#a8f0bc" : "#f6d99c";
+      ctx.font = `600 9px ${CONFIG.FONTS.display}`;
+      ctx.textAlign = "left";
+      ctx.fillText(`MIRRORS: ${alignedCount}/${defs.length} ALIGNED`, x + 10, y + 150);
+      ctx.fillStyle = inkTimeLeft < 12 ? "#ffaaa0" : "#e8d5b0";
+      ctx.fillText(`TIME LEFT: ~${inkTimeLeft}s`, x + 10, y + 165);
+
+      // Compact objectives checklist
+      const objs = [
+        { done: autoclave.litSeals >= autoclave.totalSeals, text: "Connect all wax seals" },
+        { done: psi >= 11 && psi <= 17, text: "Hold 11–17 PSI band" },
+        { done: alignedCount === defs.length, text: "Align mirror panels" },
+        { done: Boolean(autoclave.cycleComplete), text: "Finish steam cycle [C]" },
+      ];
+      objs.forEach((obj, i) => {
+        ctx.fillStyle = obj.done ? "#8ce0a3" : "rgba(244, 232, 206, 0.72)";
+        ctx.font = `600 9px ${CONFIG.FONTS.serif}`;
+        ctx.fillText(`${obj.done ? "✓" : "○"} ${obj.text}`, x + 10, y + 184 + i * 13);
+      });
+
+      ctx.restore();
     }
 
     _drawCopperPipe(ctx, x, y, w, h) {
