@@ -46,6 +46,7 @@
       this.steam = this._createSteamWisps(7);
       this.hoveredIndex = -1;
       this.hoveredValveIndex = -1;
+      this.hoveredMirrorIndex = -1;
     }
 
     _createDustParticles(count) {
@@ -166,6 +167,30 @@
       ];
     }
 
+    /**
+     * Exact virtual-space coordinates for the interactive 45° mirror panels
+     * around the manuscript environment (shared by rendering and hit-testing).
+     */
+    getMirrorControls() {
+      return [
+        { id: "mirror-1", keyLabel: "3", x: 312, y: 286, r: 22, alignedStep: 1 },
+        { id: "mirror-2", keyLabel: "4", x: 312, y: 472, r: 22, alignedStep: 3 },
+      ];
+    }
+
+    hitTestMirror(vx, vy) {
+      const mirrors = this.getMirrorControls();
+      for (let i = 0; i < mirrors.length; i += 1) {
+        const mr = mirrors[i];
+        const dx = vx - mr.x;
+        const dy = vy - mr.y;
+        if (dx * dx + dy * dy <= (mr.r + 8) * (mr.r + 8)) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
     hitTestValve(folio, vx, vy) {
       if (!folio) return -1;
       const valves = this.getValveControls(folio);
@@ -265,6 +290,7 @@
       };
       this._drawBoardFrame(ctx, folio, solveGlow, autoclave, animTime);
       this._drawTiles(ctx, folio, animTime, solveGlow);
+      this._drawMirrorPanels(ctx, state.mirrors || [], animTime);
 
       // 6. Historical laboratory props resting around the manuscript edges
       this._drawDeskProps(ctx, animTime, flicker);
@@ -1044,6 +1070,110 @@
       ctx.fillRect(ptrX - 1.5, barY - 2, 3, barH + 4);
 
       ctx.restore();
+    }
+
+    _drawMirrorPanels(ctx, mirrorStates, animTime) {
+      const defs = this.getMirrorControls();
+
+      for (let i = 0; i < defs.length; i += 1) {
+        const def = defs[i];
+        const st = mirrorStates[i] || { step: 0, angle: 0, flash: 0 };
+        const deg = ((st.step * 45) % 360 + 360) % 360;
+        const isAligned = st.step % 4 === def.alignedStep;
+        const hovered = i === this.hoveredMirrorIndex;
+        const pulse = 0.65 + 0.35 * Math.sin(animTime * 4.5 + i);
+
+        // Incoming light ray from upper/lower candle margin into mirror center
+        const inX = i === 0 ? def.x - 62 : def.x - 62;
+        const inY = i === 0 ? def.y - 36 : def.y + 36;
+        const beamAngle = st.angle * 2 - Math.PI * 0.25;
+        const beamLen = isAligned ? 58 : 48;
+        const outX = isAligned ? 368 : def.x + Math.cos(beamAngle) * beamLen;
+        const outY = isAligned ? def.y : def.y + Math.sin(beamAngle) * beamLen;
+
+        ctx.save();
+        // Draw incoming beam
+        ctx.strokeStyle = "rgba(244, 198, 98, 0.35)";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(inX, inY);
+        ctx.lineTo(def.x, def.y);
+        ctx.stroke();
+
+        // Draw reflected beam
+        ctx.strokeStyle = isAligned
+          ? `rgba(116, 226, 152, ${(0.58 + pulse * 0.3).toFixed(3)})`
+          : `rgba(244, 208, 120, ${(0.42 + st.flash * 0.4).toFixed(3)})`;
+        ctx.lineWidth = isAligned ? 4 : 2.6;
+        ctx.beginPath();
+        ctx.moveTo(def.x, def.y);
+        ctx.lineTo(outX, outY);
+        ctx.stroke();
+
+        // Alignment receiver prism on the autoclave housing edge
+        ctx.fillStyle = isAligned ? "#53b874" : "#8f714a";
+        ctx.beginPath();
+        ctx.arc(368, def.y, isAligned ? 6 : 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f9efda";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Mirror housing & rotating glass plate
+        ctx.translate(def.x, def.y);
+
+        if (st.flash > 0.02) {
+          ctx.strokeStyle = `rgba(241, 207, 122, ${(st.flash * 0.85).toFixed(3)})`;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, def.r + 5 + (1 - st.flash) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (hovered) {
+          ctx.strokeStyle = "rgba(241, 207, 122, 0.82)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, def.r + 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Brass mount ring
+        ctx.fillStyle = "#3a2515";
+        ctx.beginPath();
+        ctx.arc(0, 0, def.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isAligned ? "#8ce0a3" : "#d4a246";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Rotating reflective mirror blade (rotates by exact 45° steps)
+        ctx.save();
+        ctx.rotate(st.angle);
+        ctx.fillStyle = "#b8d6e6";
+        ctx.strokeStyle = "#f4e6c9";
+        ctx.lineWidth = 1.2;
+        this._roundRect(ctx, -16, -3.5, 32, 7, 2);
+        ctx.fill();
+        ctx.stroke();
+        // Specular center line
+        ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+        ctx.fillRect(-11, -1.5, 22, 2);
+        ctx.restore();
+
+        // Angle & hotkey badge below mirror
+        ctx.fillStyle = isAligned ? "#234f30" : "#3a2515";
+        this._roundRect(ctx, -26, def.r + 4, 52, 13, 3);
+        ctx.fill();
+        ctx.strokeStyle = isAligned ? "#8ce0a3" : "#d9a955";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#fae7bf";
+        ctx.font = `700 8px ${CONFIG.FONTS.display}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`[${def.keyLabel}] ${deg}°`, 0, def.r + 10.5);
+
+        ctx.restore();
+      }
     }
 
     _drawCopperPipe(ctx, x, y, w, h) {

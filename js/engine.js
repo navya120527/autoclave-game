@@ -131,6 +131,10 @@
         { open: false, angle: 0, targetAngle: 0, flash: 0 },
         { open: false, angle: 0, targetAngle: 0, flash: 0 },
       ];
+      this.mirrors = [
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+      ];
 
       this.rafId = null;
       this.lastTimestamp = 0;
@@ -322,6 +326,24 @@
         }
         v.flash = Math.max(0, v.flash - dt * 2.1);
       }
+
+      // Smooth 45-degree optical mirror rotations & flash decay
+      const mirrorLerp = 1 - Math.exp(-14 * dt);
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        const mr = this.mirrors[i];
+        mr.angle += (mr.targetAngle - mr.angle) * mirrorLerp;
+        mr.flash = Math.max(0, mr.flash - dt * 2.4);
+      }
+    }
+
+    rotateMirror(index) {
+      if (this.gameState !== STATE.PLAYING) return;
+      const mr = this.mirrors[index];
+      if (!mr) return;
+      mr.step += 1;
+      mr.targetAngle = mr.step * (Math.PI / 4); // Exact 45° increment
+      mr.flash = 1;
+      this.sound.playTurn();
     }
 
     toggleValve(index) {
@@ -354,6 +376,7 @@
           valveAngle: this.valveAngle,
           valves: this.valves,
         },
+        mirrors: this.mirrors,
       });
     }
 
@@ -421,7 +444,16 @@
       if (this.gameState !== STATE.PLAYING) {
         this.renderer.hoveredIndex = -1;
         this.renderer.hoveredValveIndex = -1;
+        this.renderer.hoveredMirrorIndex = -1;
         this.dom.canvas.style.cursor = "default";
+        return;
+      }
+      const mirrorIdx = this.renderer.hitTestMirror(pt.x, pt.y);
+      this.renderer.hoveredMirrorIndex = mirrorIdx;
+      if (mirrorIdx >= 0) {
+        this.renderer.hoveredValveIndex = -1;
+        this.renderer.hoveredIndex = -1;
+        this.dom.canvas.style.cursor = "pointer";
         return;
       }
       const valveIdx = this.renderer.hitTestValve(this.folio, pt.x, pt.y);
@@ -440,6 +472,11 @@
 
     _handlePointerDown(pt) {
       if (this.gameState !== STATE.PLAYING) return;
+      const mirrorIdx = this.renderer.hitTestMirror(pt.x, pt.y);
+      if (mirrorIdx >= 0) {
+        this.rotateMirror(mirrorIdx);
+        return;
+      }
       const valveIdx = this.renderer.hitTestValve(this.folio, pt.x, pt.y);
       if (valveIdx >= 0) {
         this.toggleValve(valveIdx);
@@ -452,6 +489,14 @@
     }
 
     _handleKeyDown(key, event) {
+      if (key === "3") {
+        this.rotateMirror(0);
+        return;
+      }
+      if (key === "4") {
+        this.rotateMirror(1);
+        return;
+      }
       if (key === "1" || key === "q") {
         this.toggleValve(0);
         return;
