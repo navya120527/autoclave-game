@@ -627,7 +627,12 @@
         this._toggleSound();
         return;
       }
-      if (key === "r" && (this.gameState === STATE.PLAYING || this.gameState === STATE.PAUSED)) {
+      if (
+        key === "r" &&
+        (this.gameState === STATE.PLAYING ||
+          this.gameState === STATE.PAUSED ||
+          this.gameState === STATE.FAILED)
+      ) {
         this.loadFolio(this.folioIndex, true);
         return;
       }
