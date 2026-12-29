@@ -1328,10 +1328,10 @@
     }
 
     _drawSterilizationTrays(ctx, x, startY, autoclave) {
-      const count = Math.max(1, Math.min(3, autoclave.totalSeals));
+      const count = Math.max(1, Math.min(4, autoclave.totalSeals));
       const trayW = 66;
-      const trayH = 44;
-      const gap = 12;
+      const trayH = count >= 4 ? 38 : 44;
+      const gap = count >= 4 ? 9 : 12;
       const allSterile = Boolean(autoclave.traySterilized || autoclave.cycleComplete);
       const cycling = Boolean(autoclave.cycleRunning && !allSterile);
 

@@ -116,6 +116,27 @@
         tile("seal", 0, { locked: true }),  tile("empty", 0, { glyph: "·" }),   tile("empty", 0, { glyph: "❦" }), tile("seal", 0, { locked: true }),
       ],
     },
+    {
+      id: "folio-4-split",
+      numeral: "IV",
+      title: "The Split Sanctum",
+      inscription: "Route twin split lanes to four separate autoclave seals while balancing valves and mirrors.",
+      marginNote: "Cap. IV — Sanctum Bipartitum",
+      cols: 5,
+      rows: 5,
+      tiles: [
+        // Row 0
+        tile("empty", 0, { glyph: "✧" }),   tile("seal", 2, { locked: true }),   tile("empty", 0, { glyph: "·" }),   tile("seal", 2, { locked: true }),   tile("empty", 0, { glyph: "✶" }),
+        // Row 1
+        tile("corner", 0),                  tile("tee", 2),                      tile("tee", 0),                     tile("tee", 3),                      tile("corner", 0),
+        // Row 2
+        tile("straight", 1),                tile("empty", 0, { glyph: "·" }),    tile("source", 0, { locked: true }), tile("empty", 0, { glyph: "·" }),   tile("straight", 1),
+        // Row 3
+        tile("corner", 2),                  tile("seal", 3, { locked: true }),   tile("empty", 0, { glyph: "❦" }),   tile("seal", 1, { locked: true }),   tile("corner", 1),
+        // Row 4
+        tile("empty", 0, { glyph: "·" }),   tile("empty", 0, { glyph: "✦" }),    tile("empty", 0, { glyph: "·" }),   tile("empty", 0, { glyph: "✦" }),    tile("empty", 0, { glyph: "·" }),
+      ],
+    },
   ];
 
   function createFolioInstance(index) {
