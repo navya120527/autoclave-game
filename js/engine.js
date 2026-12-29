@@ -134,6 +134,8 @@
       this.mirrors = [
         { step: 0, angle: 0, targetAngle: 0, flash: 0 },
         { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
+        { step: 0, angle: 0, targetAngle: 0, flash: 0 },
       ];
       this.cycleStages = ["Pre-Heat", "Purge", "Sterilize", "Dry"];
       this.cycleStageIndex = 0;
@@ -503,7 +505,7 @@
         this.dom.canvas.style.cursor = "default";
         return;
       }
-      const mirrorIdx = this.renderer.hitTestMirror(pt.x, pt.y);
+      const mirrorIdx = this.renderer.hitTestMirror(this.folio, pt.x, pt.y);
       this.renderer.hoveredMirrorIndex = mirrorIdx;
       if (mirrorIdx >= 0) {
         this.renderer.hoveredValveIndex = -1;
@@ -527,7 +529,7 @@
 
     _handlePointerDown(pt) {
       if (this.gameState !== STATE.PLAYING) return;
-      const mirrorIdx = this.renderer.hitTestMirror(pt.x, pt.y);
+      const mirrorIdx = this.renderer.hitTestMirror(this.folio, pt.x, pt.y);
       if (mirrorIdx >= 0) {
         this.rotateMirror(mirrorIdx);
         return;
@@ -560,6 +562,14 @@
       }
       if (key === "4") {
         this.rotateMirror(1);
+        return;
+      }
+      if (key === "5") {
+        this.rotateMirror(2);
+        return;
+      }
+      if (key === "6") {
+        this.rotateMirror(3);
         return;
       }
       if (key === "1" || key === "q") {

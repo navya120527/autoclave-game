@@ -171,15 +171,22 @@
      * Exact virtual-space coordinates for the interactive 45° mirror panels
      * around the manuscript environment (shared by rendering and hit-testing).
      */
-    getMirrorControls() {
-      return [
+    getMirrorControls(folio) {
+      const base = [
         { id: "mirror-1", keyLabel: "3", x: 312, y: 286, r: 22, alignedStep: 1 },
         { id: "mirror-2", keyLabel: "4", x: 312, y: 472, r: 22, alignedStep: 3 },
       ];
+      if (folio && folio.index >= 2) {
+        base.push(
+          { id: "mirror-3", keyLabel: "5", x: 1094, y: 214, r: 20, alignedStep: 2 },
+          { id: "mirror-4", keyLabel: "6", x: 1094, y: 534, r: 20, alignedStep: 1 }
+        );
+      }
+      return base;
     }
 
-    hitTestMirror(vx, vy) {
-      const mirrors = this.getMirrorControls();
+    hitTestMirror(folio, vx, vy) {
+      const mirrors = this.getMirrorControls(folio);
       for (let i = 0; i < mirrors.length; i += 1) {
         const mr = mirrors[i];
         const dx = vx - mr.x;
@@ -321,7 +328,7 @@
       };
       this._drawBoardFrame(ctx, folio, solveGlow, autoclave, animTime);
       this._drawTiles(ctx, folio, animTime, solveGlow);
-      this._drawMirrorPanels(ctx, state.mirrors || [], animTime);
+      this._drawMirrorPanels(ctx, folio, state.mirrors || [], animTime);
 
       // 6. Historical laboratory props resting around the manuscript edges
       this._drawDeskProps(ctx, animTime, flicker);
@@ -1103,8 +1110,8 @@
       ctx.restore();
     }
 
-    _drawMirrorPanels(ctx, mirrorStates, animTime) {
-      const defs = this.getMirrorControls();
+    _drawMirrorPanels(ctx, folio, mirrorStates, animTime) {
+      const defs = this.getMirrorControls(folio);
 
       for (let i = 0; i < defs.length; i += 1) {
         const def = defs[i];
@@ -1114,12 +1121,13 @@
         const hovered = i === this.hoveredMirrorIndex;
         const pulse = 0.65 + 0.35 * Math.sin(animTime * 4.5 + i);
 
-        // Incoming light ray from upper/lower candle margin into mirror center
-        const inX = i === 0 ? def.x - 62 : def.x - 62;
-        const inY = i === 0 ? def.y - 36 : def.y + 36;
+        const isRight = def.x > 600;
+        const prismX = isRight ? 1054 : 368;
+        const inX = isRight ? def.x + 56 : def.x - 62;
+        const inY = i % 2 === 0 ? def.y - 34 : def.y + 34;
         const beamAngle = st.angle * 2 - Math.PI * 0.25;
         const beamLen = isAligned ? 58 : 48;
-        const outX = isAligned ? 368 : def.x + Math.cos(beamAngle) * beamLen;
+        const outX = isAligned ? prismX : def.x + Math.cos(beamAngle) * beamLen;
         const outY = isAligned ? def.y : def.y + Math.sin(beamAngle) * beamLen;
 
         ctx.save();
@@ -1144,7 +1152,7 @@
         // Alignment receiver prism on the autoclave housing edge
         ctx.fillStyle = isAligned ? "#53b874" : "#8f714a";
         ctx.beginPath();
-        ctx.arc(368, def.y, isAligned ? 6 : 4.5, 0, Math.PI * 2);
+        ctx.arc(prismX, def.y, isAligned ? 6 : 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "#f9efda";
         ctx.lineWidth = 1.2;
