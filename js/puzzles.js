@@ -47,6 +47,21 @@
 
   const FOLIOS = [
     {
+      id: "folio-0-tutorial",
+      numeral: "0",
+      title: "Tutorial Room",
+      inscription: "Rotate the corner tile, balance 11–17 PSI with [1]/[2], align mirror [3], and run cycle [C].",
+      marginNote: "Cap. 0 — Camera Tyronum",
+      cols: 2,
+      rows: 2,
+      tiles: [
+        // Row 0
+        tile("source", 1, { locked: true }), tile("corner", 0),
+        // Row 1
+        tile("empty", 0, { glyph: "✦" }),   tile("seal", 0, { locked: true }),
+      ],
+    },
+    {
       id: "folio-1",
       numeral: "I",
       title: "The First Margin",
