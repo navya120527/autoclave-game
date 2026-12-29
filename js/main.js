@@ -13,26 +13,48 @@
       timer: document.getElementById("stat-timer"),
       seals: document.getElementById("stat-seals"),
       inscription: document.getElementById("footer-inscription"),
+
+      // HUD buttons
+      btnMenu: document.getElementById("btn-menu"),
       btnReset: document.getElementById("btn-reset"),
       btnSound: document.getElementById("btn-sound"),
       btnPause: document.getElementById("btn-pause"),
+
+      // Main menu overlay & sub-views
+      overlayTitle: document.getElementById("overlay-title"),
+      menuViewHome: document.getElementById("menu-view-home"),
+      menuViewLevels: document.getElementById("menu-view-levels"),
+      menuViewInstructions: document.getElementById("menu-view-instructions"),
+      levelGrid: document.getElementById("level-grid"),
       btnStart: document.getElementById("btn-start"),
+      btnOpenLevels: document.getElementById("btn-open-levels"),
+      btnOpenInstructions: document.getElementById("btn-open-instructions"),
+      btnMenuSound: document.getElementById("btn-menu-sound"),
+      menuSoundLabel: document.getElementById("menu-sound-label"),
+      btnLevelsBack: document.getElementById("btn-levels-back"),
+      btnInstructionsBack: document.getElementById("btn-instructions-back"),
+      btnInstructionsPlay: document.getElementById("btn-instructions-play"),
+
+      // Pause overlay
+      overlayPause: document.getElementById("overlay-pause"),
       btnResume: document.getElementById("btn-resume"),
       btnPauseReset: document.getElementById("btn-pause-reset"),
+      btnPauseLevels: document.getElementById("btn-pause-levels"),
       btnPauseTitle: document.getElementById("btn-pause-title"),
-      btnNextFolio: document.getElementById("btn-next-folio"),
-      btnReplayFolio: document.getElementById("btn-replay-folio"),
-      overlayTitle: document.getElementById("overlay-title"),
-      overlayPause: document.getElementById("overlay-pause"),
+
+      // Solved overlay
       overlaySolved: document.getElementById("overlay-solved"),
       solvedSummary: document.getElementById("solved-summary"),
+      btnNextFolio: document.getElementById("btn-next-folio"),
+      btnReplayFolio: document.getElementById("btn-replay-folio"),
+      btnSolvedMenu: document.getElementById("btn-solved-menu"),
+
       folioTabs: Array.from(document.querySelectorAll(".folio-tab")),
     };
 
     const engine = new window.ManuscriptGame.GameEngine(dom);
     engine.start();
 
-    // Helpful handle for quick inspection during development
     window.gameEngine = engine;
   }
 

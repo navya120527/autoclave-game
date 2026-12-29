@@ -290,7 +290,7 @@ body {
   box-shadow: inset 0 0 0 3px var(--gold-bright);
 }
 
-/* ---------- Overlays ---------- */
+/* ---------- Overlays & Smooth Menu Transitions ---------- */
 .stage-overlay {
   position: absolute;
   inset: 0;
@@ -298,35 +298,131 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(20, 13, 9, 0.56);
-  backdrop-filter: blur(3px);
+  background: rgba(18, 11, 7, 0.58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 220ms ease;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 280ms ease;
 }
 
 .stage-overlay.is-visible {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
+.menu-deck {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(600px, 100%);
+  max-height: 100%;
+}
+
+.menu-panel {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(14px) scale(0.965);
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 280ms ease;
+}
+
+.menu-panel.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
 .folio-card {
-  width: min(460px, 100%);
-  padding: clamp(24px, 4vw, 38px) clamp(22px, 4vw, 36px);
+  position: relative;
+  width: min(470px, 100%);
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
+  padding: clamp(22px, 3.6vw, 34px) clamp(20px, 3.8vw, 34px);
   text-align: center;
   color: var(--ink-dark);
-  border-radius: 6px;
+  border-radius: 7px;
   border: 2px solid var(--gold-deep);
   background:
-    radial-gradient(ellipse at 50% 30%, #f8eed9 0%, #ead6af 78%, #dac092 100%);
+    repeating-linear-gradient(
+      0deg,
+      rgba(120, 86, 46, 0.03) 0px,
+      rgba(120, 86, 46, 0.03) 1px,
+      transparent 1px,
+      transparent 14px
+    ),
+    radial-gradient(ellipse at 48% 24%, #fbf2de 0%, #ecd7b0 74%, #d6bb8a 100%);
   box-shadow:
-    inset 0 0 0 5px rgba(246, 235, 212, 0.7),
+    inset 0 0 0 5px rgba(246, 235, 212, 0.72),
     inset 0 0 0 6px rgba(105, 80, 57, 0.35),
-    0 18px 46px rgba(0, 0, 0, 0.55);
+    0 20px 52px rgba(0, 0, 0, 0.58);
+  transform: translateY(12px) scale(0.97);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-overlay.is-visible .folio-card {
+  transform: translateY(0) scale(1);
+}
+
+.stage-overlay.is-visible .menu-panel:not(.is-active) {
+  transform: translateY(-10px) scale(0.96);
 }
 
 .folio-card--compact {
   width: min(390px, 100%);
+}
+
+.folio-card--wide {
+  width: min(580px, 100%);
+}
+
+/* Decorative gilded corner clasps on parchment cards */
+.card-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--gold-deep);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.card-corner--tl {
+  top: 9px;
+  left: 9px;
+  border-width: 2.5px 0 0 2.5px;
+}
+
+.card-corner--tr {
+  top: 9px;
+  right: 9px;
+  border-width: 2.5px 2.5px 0 0;
+}
+
+.card-corner--bl {
+  bottom: 9px;
+  left: 9px;
+  border-width: 0 0 2.5px 2.5px;
+}
+
+.card-corner--br {
+  bottom: 9px;
+  right: 9px;
+  border-width: 0 2.5px 2.5px 0;
+}
+
+.menu-crest {
+  display: inline-flex;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 4px 10px rgba(72, 18, 12, 0.35));
 }
 
 .folio-eyebrow {
@@ -341,17 +437,22 @@ body {
 .folio-card-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 3.2vw, 2.2rem);
+  font-size: clamp(1.45rem, 3vw, 2.05rem);
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--ink-dark);
+}
+
+.menu-title {
+  font-size: clamp(1.55rem, 3.4vw, 2.25rem);
+  text-shadow: 0 1px 0 rgba(255, 250, 236, 0.7);
 }
 
 .folio-rule {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 14px auto;
+  margin: 12px auto 16px;
   width: 72%;
   color: var(--gold-deep);
   font-size: 0.9rem;
@@ -366,23 +467,215 @@ body {
 }
 
 .folio-card-copy {
-  margin: 0 0 22px;
+  margin: 0 0 20px;
   font-size: clamp(1rem, 1.8vw, 1.15rem);
   line-height: 1.48;
   color: #3d2c1e;
 }
 
+/* Main menu buttons layout */
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px auto 0;
+  width: min(360px, 100%);
+}
+
+.menu-btn-primary {
+  width: 100%;
+  padding: 13px 28px;
+  font-size: 0.98rem;
+  letter-spacing: 0.16em;
+}
+
+.menu-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.menu-btn-grid .ink-btn--large {
+  padding: 10px 10px;
+  font-size: 0.76rem;
+}
+
+.menu-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.menu-sound-btn[aria-pressed="true"] .sound-icon--off,
+.menu-sound-btn[aria-pressed="false"] .sound-icon--on {
+  display: none;
+}
+
+.menu-sound-btn[aria-pressed="false"] {
+  border-color: rgba(114, 72, 48, 0.35);
+  color: var(--ink-muted);
+}
+
+/* Level Selection Grid */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.level-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px 12px;
+  border: 1.5px solid rgba(179, 128, 46, 0.55);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(252, 244, 224, 0.92), rgba(235, 214, 174, 0.88));
+  color: var(--ink-dark);
+  font-family: var(--font-serif);
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.level-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--rubric-red);
+  box-shadow: 0 8px 18px rgba(72, 38, 16, 0.22);
+}
+
+.level-card:active {
+  transform: translateY(0);
+}
+
+.level-card.is-current {
+  border-color: var(--rubric-red);
+  box-shadow: 0 0 0 2px rgba(159, 51, 36, 0.18);
+}
+
+.level-numeral {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-bright);
+  background: radial-gradient(circle at 35% 30%, #be4a38, var(--rubric-dark));
+  color: #fae7be;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.level-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-dark);
+}
+
+.level-meta {
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.level-status {
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid rgba(105, 80, 57, 0.28);
+  color: var(--ink-muted);
+  background: rgba(255, 250, 238, 0.55);
+}
+
+.level-status.is-solved {
+  border-color: rgba(159, 51, 36, 0.45);
+  background: rgba(159, 51, 36, 0.12);
+  color: var(--rubric-dark);
+}
+
+/* Instructions Panel */
+.instruction-list {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.instruction-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(105, 80, 57, 0.26);
+  border-radius: 5px;
+  background: rgba(255, 248, 232, 0.52);
+}
+
+.instruction-badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  color: #fff3da;
+  border: 1.5px solid var(--gold-bright);
+}
+
+.instruction-badge--source {
+  background: var(--rubric-red);
+}
+
+.instruction-badge--tile {
+  background: #6f563d;
+}
+
+.instruction-badge--seal {
+  background: var(--gold-deep);
+}
+
+.instruction-item strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-dark);
+}
+
+.instruction-item p {
+  margin: 2px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.38;
+  color: #463322;
+}
+
 .folio-hint {
-  margin: 16px 0 0;
-  font-size: 0.88rem;
+  margin: 14px 0 0;
+  font-size: 0.86rem;
   font-style: italic;
   color: var(--ink-muted);
 }
 
-.folio-hint kbd {
+.folio-hint kbd,
+.instruction-item kbd {
   font-family: var(--font-display);
   font-style: normal;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   padding: 1px 5px;
   border-radius: 3px;
   border: 1px solid rgba(44, 32, 23, 0.35);
@@ -394,6 +687,12 @@ body {
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
+}
+
+.overlay-btn-row--stacked {
+  flex-direction: column;
+  width: min(260px, 100%);
+  margin: 0 auto;
 }
 
 /* ---------- Footer ---------- */
@@ -473,6 +772,17 @@ body {
   .ink-btn {
     padding: 5px 8px;
     font-size: 0.66rem;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .menu-btn-grid,
+  .level-grid {
+    grid-template-columns: 1fr;
   }
 }
 

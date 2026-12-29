@@ -1,14 +1,14 @@
-# Codex Autoclave — Manuscript Puzzle Game
+# Chronicle Autoclave — Manuscript Puzzle Game
 
-A 2D HTML5 Canvas starter game built with plain **HTML**, **CSS**, and **JavaScript** (no build step or external dependencies required).
+A 2D HTML5 Canvas illuminated manuscript puzzle game built with plain **HTML**, **CSS**, and **JavaScript** (no build step or external dependencies required).
 
 ## Features Included
 
+- **Main Menu (`Chronicle Autoclave`):** Parchment-styled menu with **Play**, **Level Selection** (with completion stamps & best turn counts saved in `localStorage`), **Instructions**, and **Sound** toggle, using smooth opacity/scale panel transitions.
 - **DPR-aware Canvas Initialization:** Scales cleanly across standard and high-DPI displays using a logical `1200 × 750` manuscript spread coordinate space.
 - **Responsive Screen Layout:** Adapts to desktop, tablet, compact landscape, and mobile viewports with `100dvh` framing, `ResizeObserver` updates, and safe-area padding.
-- **Manuscript Theme & Procedural Textures:** Aged vellum parchment generated offscreen (grain, laid paper lines, foxing spots), leather-bound book spread, corner flourishes, rubric accents, and floating dust motes.
-- **Modular Game Structure:** Clean separation between configuration, procedural textures, puzzle definitions/solver, unified input controller, canvas renderer, and game loop/state machine (`TITLE`, `PLAYING`, `PAUSED`, `SOLVED`).
-- **3 Playable Starter Folios:** Rotate gilded ink passages to connect the **Rubric Source** to every **Wax Seal**.
+- **Illuminated Environment & Laboratory Desk:** Procedural oak/walnut table and calfskin vellum parchment textures, leather binding with brass clasps, illuminated borders, incidental scientific sketches, flickering candlelight, inkwell & quill, magnifying lens, and steaming alchemical flask.
+- **3 Playable Folios:** Rotate gilded ink passages to connect the **Rubric Source** to every **Wax Seal**.
 
 ## Project Structure
 

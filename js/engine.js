@@ -1,5 +1,6 @@
 /**
- * Core game loop, state machine, responsive resize orchestration,
+ * Core game loop, state machine, smooth main menu navigation,
+ * persistent folio progress/sound preferences, responsive resize orchestration,
  * lightweight procedural Web Audio foley, and HUD synchronization.
  */
 (function (root) {
@@ -14,9 +15,11 @@
     InputController,
   } = ManuscriptGame;
 
+  const STORAGE_KEY = "chronicle-autoclave-state-v1";
+
   class SoundEffects {
-    constructor() {
-      this.enabled = true;
+    constructor(initialEnabled) {
+      this.enabled = initialEnabled !== undefined ? Boolean(initialEnabled) : true;
       this.ctx = null;
     }
 
@@ -49,6 +52,23 @@
       osc.stop(now + 0.08);
     }
 
+    playPageFlip() {
+      const ctx = this._ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.055);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+
     playSolved() {
       const ctx = this._ensureContext();
       if (!ctx) return;
@@ -73,9 +93,12 @@
     constructor(dom) {
       this.dom = dom;
       this.renderer = new ManuscriptRenderer(dom.canvas);
-      this.sound = new SoundEffects();
+
+      this.progress = this._loadProgress();
+      this.sound = new SoundEffects(this.progress.soundEnabled);
 
       this.gameState = STATE.TITLE;
+      this.menuView = "home";
       this.folioIndex = 0;
       this.folio = null;
       this.status = { litSeals: 0, totalSeals: 1, solved: false };
@@ -104,7 +127,10 @@
 
       this._bindControls();
       this._observeResize();
+      this._syncSoundUi();
       this.loadFolio(0, false);
+      this._renderLevelGrid();
+      this.setMenuView("home", true);
       this.setState(STATE.TITLE);
     }
 
@@ -142,6 +168,7 @@
 
       this.status = Puzzles.evaluateFolio(this.folio);
       this._syncHud();
+      this._renderLevelGrid();
 
       if (autoPlay) {
         this.setState(STATE.PLAYING);
@@ -155,6 +182,10 @@
       this._toggleOverlay(this.dom.overlayPause, nextState === STATE.PAUSED);
       this._toggleOverlay(this.dom.overlaySolved, nextState === STATE.SOLVED);
 
+      if (nextState === STATE.TITLE) {
+        this._renderLevelGrid();
+      }
+
       if (nextState === STATE.SOLVED) {
         this.dom.solvedSummary.textContent = `Completed ${this.folio.title} in ${this.moves} turns and ${this._formatTime(this.folioTime)}.`;
         const isLast = this.folioIndex === Puzzles.FOLIOS.length - 1;
@@ -164,6 +195,37 @@
       if (nextState === STATE.PLAYING) {
         this.dom.canvas.focus({ preventScroll: true });
       }
+    }
+
+    setMenuView(view, silent) {
+      const valid = view === "levels" || view === "instructions" ? view : "home";
+      this.menuView = valid;
+      this.dom.overlayTitle.dataset.menuView = valid;
+
+      const views = [
+        { name: "home", el: this.dom.menuViewHome },
+        { name: "levels", el: this.dom.menuViewLevels },
+        { name: "instructions", el: this.dom.menuViewInstructions },
+      ];
+      views.forEach((v) => {
+        if (!v.el) return;
+        const active = v.name === valid;
+        v.el.classList.toggle("is-active", active);
+        v.el.setAttribute("aria-hidden", String(!active));
+      });
+
+      if (valid === "levels") {
+        this._renderLevelGrid();
+      }
+      if (!silent) {
+        this.sound.playPageFlip();
+      }
+    }
+
+    openMainMenu(view) {
+      this.setMenuView(view || "home", true);
+      this.setState(STATE.TITLE);
+      this.sound.playPageFlip();
     }
 
     update(dt) {
@@ -215,6 +277,7 @@
       this._syncHud();
 
       if (this.status.solved) {
+        this._recordSolved(this.folio.id, this.moves, this.folioTime);
         this.sound.playSolved();
         this.setState(STATE.SOLVED);
       }
@@ -255,6 +318,10 @@
         return;
       }
       if (key === "escape" || key === "p") {
+        if (this.gameState === STATE.TITLE && this.menuView !== "home" && key === "escape") {
+          this.setMenuView("home");
+          return;
+        }
         if (this.gameState === STATE.PLAYING) {
           this.setState(STATE.PAUSED);
         } else if (this.gameState === STATE.PAUSED) {
@@ -262,21 +329,61 @@
         }
         return;
       }
-      if ((key === "enter" || key === " ") && this.gameState === STATE.TITLE) {
-        event.preventDefault();
-        this.setState(STATE.PLAYING);
+      if ((key === "enter" || key === " ") && this.gameState === STATE.TITLE && this.menuView === "home") {
+        // Only start via keyboard when focus isn't already on a menu button
+        const tag = event.target && event.target.tagName;
+        if (tag !== "BUTTON") {
+          event.preventDefault();
+          this.sound.playPageFlip();
+          this.setState(STATE.PLAYING);
+        }
       }
     }
 
     _toggleSound() {
       this.sound.enabled = !this.sound.enabled;
-      this.dom.btnSound.textContent = this.sound.enabled ? "Sound: On" : "Sound: Off";
-      this.dom.btnSound.setAttribute("aria-pressed", String(this.sound.enabled));
+      this.progress.soundEnabled = this.sound.enabled;
+      this._saveProgress();
+      this._syncSoundUi();
+      if (this.sound.enabled) {
+        this.sound.playPageFlip();
+      }
+    }
+
+    _syncSoundUi() {
+      const label = this.sound.enabled ? "Sound: On" : "Sound: Off";
+      const pressed = String(this.sound.enabled);
+
+      this.dom.btnSound.textContent = label;
+      this.dom.btnSound.setAttribute("aria-pressed", pressed);
+
+      if (this.dom.btnMenuSound) {
+        this.dom.btnMenuSound.setAttribute("aria-pressed", pressed);
+      }
+      if (this.dom.menuSoundLabel) {
+        this.dom.menuSoundLabel.textContent = label;
+      }
     }
 
     _bindControls() {
-      this.dom.btnStart.addEventListener("click", () => this.setState(STATE.PLAYING));
-      this.dom.btnResume.addEventListener("click", () => this.setState(STATE.PLAYING));
+      // Main menu navigation
+      this.dom.btnStart.addEventListener("click", () => {
+        this.sound.playPageFlip();
+        this.setState(STATE.PLAYING);
+      });
+      this.dom.btnOpenLevels.addEventListener("click", () => this.setMenuView("levels"));
+      this.dom.btnOpenInstructions.addEventListener("click", () => this.setMenuView("instructions"));
+      this.dom.btnLevelsBack.addEventListener("click", () => this.setMenuView("home"));
+      this.dom.btnInstructionsBack.addEventListener("click", () => this.setMenuView("home"));
+      this.dom.btnInstructionsPlay.addEventListener("click", () => {
+        this.sound.playPageFlip();
+        this.setState(STATE.PLAYING);
+      });
+      this.dom.btnMenuSound.addEventListener("click", () => this._toggleSound());
+
+      // HUD controls
+      this.dom.btnMenu.addEventListener("click", () => this.openMainMenu("home"));
+      this.dom.btnSound.addEventListener("click", () => this._toggleSound());
       this.dom.btnPause.addEventListener("click", () => {
         if (this.gameState === STATE.PLAYING) this.setState(STATE.PAUSED);
         else if (this.gameState === STATE.PAUSED) this.setState(STATE.PLAYING);
@@ -284,22 +391,75 @@
       this.dom.btnReset.addEventListener("click", () => {
         if (this.gameState !== STATE.TITLE) this.loadFolio(this.folioIndex, true);
       });
-      this.dom.btnPauseReset.addEventListener("click", () => this.loadFolio(this.folioIndex, true));
-      this.dom.btnPauseTitle.addEventListener("click", () => this.setState(STATE.TITLE));
-      this.dom.btnSound.addEventListener("click", () => this._toggleSound());
 
+      // Pause overlay controls
+      this.dom.btnResume.addEventListener("click", () => this.setState(STATE.PLAYING));
+      this.dom.btnPauseReset.addEventListener("click", () => this.loadFolio(this.folioIndex, true));
+      this.dom.btnPauseLevels.addEventListener("click", () => this.openMainMenu("levels"));
+      this.dom.btnPauseTitle.addEventListener("click", () => this.openMainMenu("home"));
+
+      // Solved overlay controls
       this.dom.btnNextFolio.addEventListener("click", () => {
         this.loadFolio(this.folioIndex + 1, true);
       });
       this.dom.btnReplayFolio.addEventListener("click", () => {
         this.loadFolio(this.folioIndex, true);
       });
+      this.dom.btnSolvedMenu.addEventListener("click", () => this.openMainMenu("home"));
 
+      // Footer quick-jump tabs
       this.dom.folioTabs.forEach((tab) => {
         tab.addEventListener("click", () => {
           const idx = Number(tab.dataset.folioIndex);
+          this.sound.playPageFlip();
           this.loadFolio(idx, this.gameState !== STATE.TITLE);
         });
+      });
+    }
+
+    _renderLevelGrid() {
+      const container = this.dom.levelGrid;
+      if (!container) return;
+      container.innerHTML = "";
+
+      Puzzles.FOLIOS.forEach((bp, idx) => {
+        const sealCount = bp.tiles.filter((t) => t.type === "seal").length;
+        const record = this.progress.solved[bp.id];
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "level-card";
+        if (idx === this.folioIndex) btn.classList.add("is-current");
+        btn.setAttribute("role", "listitem");
+
+        const num = document.createElement("span");
+        num.className = "level-numeral";
+        num.textContent = bp.numeral;
+
+        const title = document.createElement("span");
+        title.className = "level-title";
+        title.textContent = bp.title;
+
+        const meta = document.createElement("span");
+        meta.className = "level-meta";
+        meta.textContent = `${bp.cols}×${bp.rows} · ${sealCount} ${sealCount === 1 ? "Seal" : "Seals"}`;
+
+        const status = document.createElement("span");
+        status.className = "level-status";
+        if (record) {
+          status.classList.add("is-solved");
+          status.textContent = `Sealed · ${record.bestMoves}t`;
+        } else {
+          status.textContent = "Open Folio";
+        }
+
+        btn.append(num, title, meta, status);
+        btn.addEventListener("click", () => {
+          this.sound.playPageFlip();
+          this.loadFolio(idx, true);
+        });
+
+        container.appendChild(btn);
       });
     }
 
@@ -320,15 +480,8 @@
 
     _toggleOverlay(el, show) {
       if (!el) return;
-      if (show) {
-        el.hidden = false;
-        // Force style flush so opacity transition runs cleanly
-        void el.offsetWidth;
-        el.classList.add("is-visible");
-      } else {
-        el.classList.remove("is-visible");
-        el.hidden = true;
-      }
+      el.classList.toggle("is-visible", Boolean(show));
+      el.setAttribute("aria-hidden", String(!show));
     }
 
     _syncHud() {
@@ -353,6 +506,40 @@
       const mins = Math.floor(secs / 60);
       const rem = secs % 60;
       return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+
+    _loadProgress() {
+      const fallback = { soundEnabled: true, solved: {} };
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return {
+          soundEnabled: parsed.soundEnabled !== false,
+          solved: parsed.solved && typeof parsed.solved === "object" ? parsed.solved : {},
+        };
+      } catch (_err) {
+        return fallback;
+      }
+    }
+
+    _saveProgress() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.progress));
+      } catch (_err) {
+        // Ignore storage quota or restricted file:// privacy errors
+      }
+    }
+
+    _recordSolved(folioId, moves, seconds) {
+      const prev = this.progress.solved[folioId];
+      if (!prev || moves < prev.bestMoves || (moves === prev.bestMoves && seconds < prev.bestTime)) {
+        this.progress.solved[folioId] = {
+          bestMoves: moves,
+          bestTime: Math.round(seconds),
+        };
+        this._saveProgress();
+      }
     }
   }
 
